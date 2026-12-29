@@ -1,86 +1,60 @@
 import SwiftUI
+import PDFKit
 
+/// Live preview. It shows the real PDF the exporter produces, so it always matches the export:
+/// same fonts, same page breaks, same links. Pinch to zoom and scroll through every page.
 struct TemplatePreview: View {
     let resume: Resume
+    @State private var data: Data?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(resume.person.fullName).font(.title2).bold()
-                    Text(resume.person.headline)
-                    Text("\(resume.person.email) • \(resume.person.phone) • \(resume.person.location)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    // Links row - show labels only
-                    if !resume.person.links.isEmpty {
-                        Text(resume.person.links.map(\.label).joined(separator: "  •  "))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .padding(.top, 4)
-                    }
-                }
-                .padding(.bottom, 8)
+        let document = ResumeDocument(resume: resume)
+        let style = ResumeStyle(theme: resume.theme)
+        let key = ResumeRenderer.key(document: document, style: style)
+        let title = resume.title
 
-                ForEach(resume.sections.filter { $0.isVisible }) { section in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(section.title).font(.headline)
-
-                        if section.kind == .summary {
-                            // SUMMARY = paragraphs only (no bold item titles)
-                            ForEach(section.items) { item in
-                                // Prefer bullets as paragraphs; else use headline/subheadline if present
-                                let paras: [String] = item.bullets.isEmpty
-                                    ? [item.headline, item.subheadline ?? ""].filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                                    : item.bullets
-
-                                ForEach(paras, id: \.self) { para in
-                                    Text(para)
-                                        .font(.body)                 // regular
-                                        .lineSpacing(3)
-                                        .padding(.bottom, 2)
-                                }
-                            }
-                        } else {
-                            // EXISTING rendering for all other sections
-                            ForEach(section.items) { item in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    // Title – same as before
-                                    Text(item.headline)
-                                        .font(.body)
-                                        .bold()
-
-                                    // Subtitle – smaller + grey, like Edit screen
-                                    if let sub = item.subheadline, !sub.isEmpty {
-                                        Text(sub)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                    }
-
-                                    // Details / bullets
-                                    ForEach(item.bullets, id: \.self) { b in
-                                        HStack(alignment: .top, spacing: 6) {
-                                            Text("•")
-                                            Text(b)
-                                        }
-                                    }
-                                }
-                                .padding(.vertical, 4)
-
-                            }
-                        }
-                    }
-                    .padding(.vertical, 6)
-                }
+        PDFPreviewView(data: data)
+            .background(Color.appBackground)
+            .task(id: key) {
+                // Render off the main thread. Restarts automatically as the resume changes.
+                let result = await Task.detached(priority: .userInitiated) {
+                    ResumeRenderer.pdfData(document: document, style: style, title: title)
+                }.value
+                data = result
             }
-            .frame(maxWidth: 720)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .accessibilityIdentifier("template-preview-scroll")
+    }
+}
+
+/// PDFKit viewer that keeps the reader's place when the document is replaced.
+struct PDFPreviewView: UIViewRepresentable {
+    let data: Data?
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.pageBreakMargins = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+        view.backgroundColor = .systemGroupedBackground
+        return view
+    }
+
+    func updateUIView(_ view: PDFView, context: Context) {
+        guard let data, let document = PDFDocument(data: data) else { return }
+
+        // Remember where the reader was, then restore it in the new document.
+        var restore: (pageIndex: Int, point: CGPoint)?
+        if let destination = view.currentDestination,
+           let page = destination.page,
+           let oldDocument = view.document {
+            restore = (oldDocument.index(for: page), destination.point)
         }
-        // Critical: paint the background under the scroll view to screen edges
-        .background(Color(.systemBackground).ignoresSafeArea())
+
+        view.document = document
+
+        if let restore, let page = document.page(at: restore.pageIndex) {
+            view.go(to: PDFDestination(page: page, at: restore.point))
+        }
     }
 }

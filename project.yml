@@ -25,6 +25,17 @@ targets:
       path: ResumeBuilder/Resources/Info.plist
       properties:
         CFBundleDisplayName: Resume Builder
+        NSCameraUsageDescription: Take a profile photo for your resume.
+        NSPhotoLibraryUsageDescription: Choose a profile photo for your resume.
+        LSRequiresIPhoneOS: true
+        UIApplicationSupportsIndirectInputEvents: true
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UILaunchScreen:
+          UIColorName: SystemBackgroundColor
+          UIImageName: ""
+        UIRequiredDeviceCapabilities:
+          - armv7
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -34,4 +45,46 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+
+  ResumeBuilder-UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: ResumeBuilder-UITests
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.resumebuilder.appUITests
+      TEST_TARGET_NAME: ResumeBuilder
+      SWIFT_VERSION: "5.9"
+      IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+      GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: ResumeBuilder
+
+  ResumeBuilderTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: ResumeBuilderTests
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.resumebuilder.appTests
+      SWIFT_VERSION: "5.9"
+      IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+      GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: ResumeBuilder
+
+schemes:
+  ResumeBuilder:
+    build:
+      targets:
+        ResumeBuilder: all
+        ResumeBuilder-UITests: test
+        ResumeBuilderTests: test
+    test:
+      gatherCoverageData: true
+      targets:
+        - name: ResumeBuilderTests
+        - name: ResumeBuilder-UITests
 

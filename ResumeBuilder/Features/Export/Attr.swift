@@ -1,137 +1,116 @@
 import UIKit
 
+/// Attributed-string builders for PDF text. Every builder takes a `ResumeStyle`,
+/// so fonts, sizes and colors follow the resume's theme, template and column.
 enum Attr {
-    private static func font(_ name: String, size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
-        if let f = UIFont(name: name, size: size) { return f }
-        return .systemFont(ofSize: size, weight: weight)
-    }
-
-    static func header(text: String) -> NSAttributedString {
-        let p = NSMutableParagraphStyle(); p.minimumLineHeight = 20; p.maximumLineHeight = 20
-        return NSAttributedString(string: text, attributes: [
-            .font: UIFont.systemFont(ofSize: 18, weight: .bold),
-            .foregroundColor: UIColor.label,
-            .paragraphStyle: p
-        ])
-    }
-
-    static func subheader(text: String) -> NSAttributedString {
-        let p = NSMutableParagraphStyle(); p.minimumLineHeight = 16; p.maximumLineHeight = 16
-        return NSAttributedString(string: text, attributes: [
-            .font: UIFont.systemFont(ofSize: 13, weight: .semibold),
-            .foregroundColor: UIColor.label
-        ])
-    }
-    
-    static func itemSubtitle(text: String) -> NSAttributedString {
+    private static func paragraph(centered: Bool = false, lineSpacing: CGFloat = 0) -> NSMutableParagraphStyle {
         let p = NSMutableParagraphStyle()
         p.lineBreakMode = .byWordWrapping
-        p.paragraphSpacing = 2
-        return NSAttributedString(string: text, attributes: [
-            .font: UIFont.systemFont(ofSize: 10),
-            .foregroundColor: UIColor.secondaryLabel,
-            .paragraphStyle: p
+        p.alignment = centered ? .center : .left
+        p.lineSpacing = lineSpacing
+        return p
+    }
+
+    static func name(_ text: String, style: ResumeStyle, centered: Bool) -> NSAttributedString {
+        let shown = style.template.uppercaseName ? text.uppercased() : text
+        return NSAttributedString(string: shown, attributes: [
+            .font: style.font(style.nameSize, weight: style.template.nameWeight),
+            .foregroundColor: style.nameColor,
+            .kern: style.template.nameKern,
+            .paragraphStyle: paragraph(centered: centered)
         ])
     }
 
-    static func summaryParagraph(text: String) -> NSAttributedString {
-        let p = NSMutableParagraphStyle()
-        p.lineBreakMode = .byWordWrapping
-        p.minimumLineHeight = 14
-        p.maximumLineHeight = 14
-        p.paragraphSpacing = 6           // a little space between paragraphs
-        return NSAttributedString(string: text, attributes: [
-            .font: UIFont.systemFont(ofSize: 11),      // regular, NOT bold
-            .foregroundColor: UIColor.label,
-            .paragraphStyle: p
-        ])
-    }
-    
-    static func caption(text: String) -> NSAttributedString {
-        let p = NSMutableParagraphStyle(); p.alignment = .left
-        return NSAttributedString(string: text, attributes: [
-            .font: UIFont.systemFont(ofSize: 10),
-            .foregroundColor: UIColor.secondaryLabel,
-            .paragraphStyle: p
-        ])
-    }
-
-    static func sectionTitle(text: String) -> NSAttributedString {
-        let p = NSMutableParagraphStyle()
-        p.paragraphSpacingBefore = 10
-        p.paragraphSpacing = 4
-        return NSAttributedString(string: text.uppercased(), attributes: [
-            .font: UIFont.systemFont(ofSize: 12, weight: .semibold),
-            .foregroundColor: UIColor.label,
-            .paragraphStyle: p
-        ])
-    }
-
-    static func itemTitle(text: String) -> NSAttributedString {
-        return NSAttributedString(string: text, attributes: [
-            .font: UIFont.systemFont(ofSize: 11, weight: .semibold),
-            .foregroundColor: UIColor.label
-        ])
-    }
-
-    static func body(text: String) -> NSAttributedString {
-        let p = NSMutableParagraphStyle(); p.lineBreakMode = .byWordWrapping
-        p.minimumLineHeight = 13; p.maximumLineHeight = 13
-        return NSAttributedString(string: text, attributes: [
-            .font: UIFont.systemFont(ofSize: 11),
-            .foregroundColor: UIColor.label,
-            .paragraphStyle: p
-        ])
-    }
-
-    static func bullet(text: String) -> NSAttributedString {
-        let p = NSMutableParagraphStyle()
-        p.headIndent = 12
-        p.firstLineHeadIndent = 12
-        p.paragraphSpacing = 2
-        p.minimumLineHeight = 13
-        p.maximumLineHeight = 13
-        return NSAttributedString(string: "• " + text, attributes: [
-            .font: UIFont.systemFont(ofSize: 11),
-            .foregroundColor: UIColor.label,
-            .paragraphStyle: p
-        ])
-    }
-    
-    static func links(text: String) -> NSAttributedString {
-        let p = NSMutableParagraphStyle()
-        p.alignment = .left
-        return NSAttributedString(string: text, attributes: [
-            .font: UIFont.systemFont(ofSize: 10),
-            .foregroundColor: UIColor.systemBlue,  // looks link-ish
-            .paragraphStyle: p
-        ])
-    }
-    
-    static func roleLine(company: String, role: String?, dates: String?, location: String?) -> NSAttributedString {
-        let line = NSMutableAttributedString()
-        // Company (bold)
-        line.append(NSAttributedString(string: company, attributes: [
-            .font: UIFont.systemFont(ofSize: 11, weight: .semibold),
-            .foregroundColor: UIColor.label
-        ]))
-        // Tail parts (skip empties)
-        var tail: [String] = []
-        if let role, !role.isEmpty { tail.append(role) }
-        if let dates, !dates.isEmpty { tail.append(dates) }
-        if let loc = location?.trimmingCharacters(in: .whitespacesAndNewlines), !loc.isEmpty {
-            tail.append(loc) // no trailing comma
+    static func headline(_ text: String, style: ResumeStyle, centered: Bool) -> NSAttributedString {
+        if style.template.uppercaseHeadline {
+            return NSAttributedString(string: text.uppercased(), attributes: [
+                .font: style.font(style.headlineSize * 0.78, weight: .medium),
+                .foregroundColor: style.muted,
+                .kern: style.template.headlineKern,
+                .paragraphStyle: paragraph(centered: centered)
+            ])
         }
-        if !tail.isEmpty {
-            line.append(NSAttributedString(string: "  •  " + tail.joined(separator: "  •  "), attributes: [
-                .font: UIFont.systemFont(ofSize: 11),
-                .foregroundColor: UIColor.secondaryLabel
-            ]))
-        }
-        let p = NSMutableParagraphStyle()
-        p.lineBreakMode = .byWordWrapping
-        line.addAttribute(.paragraphStyle, value: p, range: NSRange(location: 0, length: line.length))
-        return line
+        return NSAttributedString(string: text, attributes: [
+            .font: style.font(style.headlineSize, weight: .medium),
+            .foregroundColor: style.ink,
+            .paragraphStyle: paragraph(centered: centered)
+        ])
+    }
+
+    static func section(_ text: String, style: ResumeStyle) -> NSAttributedString {
+        let upper = style.template.uppercaseSections || style.onDark
+        let isPlain = style.template == .plain && !style.onDark
+        return NSAttributedString(string: upper ? text.uppercased() : text, attributes: [
+            .font: style.font(isPlain ? style.sectionSize + 1 : style.sectionSize, weight: isPlain ? .bold : .semibold),
+            .foregroundColor: style.sectionColor,
+            .kern: style.onDark ? 0.8 : style.template.sectionKern,
+            .paragraphStyle: paragraph()
+        ])
+    }
+
+    static func entryTitle(_ text: String, style: ResumeStyle) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [
+            .font: style.font(style.bodySize, weight: .semibold),
+            .foregroundColor: style.ink,
+            .paragraphStyle: paragraph()
+        ])
+    }
+
+    static func entryDates(_ text: String, style: ResumeStyle) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [
+            .font: style.font(style.bodySize),
+            .foregroundColor: style.muted
+        ])
+    }
+
+    static func entrySubtitle(_ text: String, style: ResumeStyle) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [
+            .font: style.font(style.bodySize, italic: true),
+            .foregroundColor: style.ink,
+            .paragraphStyle: paragraph()
+        ])
+    }
+
+    static func entryLocation(_ text: String, style: ResumeStyle) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [
+            .font: style.font(style.bodySize),
+            .foregroundColor: style.muted
+        ])
+    }
+
+    /// Body paragraph (summary text, free-form text blocks, sidebar lines).
+    static func body(_ text: String, style: ResumeStyle) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [
+            .font: style.font(style.bodySize),
+            .foregroundColor: style.ink,
+            .paragraphStyle: paragraph(lineSpacing: style.gap(2))
+        ])
+    }
+
+    /// Bullet text only. The glyph is drawn separately so wrapped lines hang under the text.
+    static func bulletText(_ text: String, style: ResumeStyle) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [
+            .font: style.font(style.bodySize),
+            .foregroundColor: style.ink,
+            .paragraphStyle: paragraph(lineSpacing: style.gap(1.5))
+        ])
+    }
+
+    static func bulletGlyph(style: ResumeStyle) -> NSAttributedString {
+        NSAttributedString(string: "•", attributes: [
+            .font: style.font(style.bodySize),
+            .foregroundColor: style.ink
+        ])
+    }
+
+    /// Small single-style text (contact rows, footers, sidebar contact lines).
+    static func inline(_ text: String, style: ResumeStyle, color: UIColor, underline: Bool = false) -> NSAttributedString {
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: style.font(style.smallSize),
+            .foregroundColor: color,
+            .paragraphStyle: paragraph()
+        ]
+        if underline { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        return NSAttributedString(string: text, attributes: attributes)
     }
 }
-
