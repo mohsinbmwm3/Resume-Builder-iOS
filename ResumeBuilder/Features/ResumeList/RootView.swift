@@ -1,375 +1,225 @@
 import SwiftUI
 import SwiftData
 
+/// The resume library: a grid of live thumbnails.
 struct RootView: View {
     @Environment(\.modelContext) private var context
-    @Query(sort: \Resume.title) private var resumes: [Resume]
+    @Query(sort: \Resume.updatedAt, order: .reverse) private var resumes: [Resume]
+
     @State private var path: [Resume] = []
-    @State private var refreshID = UUID()
-    @State private var showCreateOptions = false
+    @State private var search = ""
+    @State private var showNewSheet = false
+    @State private var renaming: Resume?
+    @State private var renameText = ""
+    @State private var deleting: Resume?
+
+    private var filtered: [Resume] {
+        let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return resumes }
+        return resumes.filter {
+            $0.title.localizedCaseInsensitiveContains(term) || $0.person.fullName.localizedCaseInsensitiveContains(term)
+        }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
-            resumeList
-                .navigationTitle("Resume Builder")
+            content
+                .background(Color.appBackground.ignoresSafeArea())
+                .navigationTitle("Resumes")
+                .searchable(text: $search, prompt: "Search resumes")
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .topBarLeading) {
                         Menu {
-                            Button {
-                                addSample()
-                            } label: {
-                                Label("With Sample Data", systemImage: "doc.text.fill")
-                            }
-                            
-                            Button {
-                                addEmpty()
-                            } label: {
-                                Label("Empty Resume", systemImage: "doc")
-                            }
+                            AppearancePicker()
                         } label: {
-                            Label("Add", systemImage: "plus")
+                            Image(systemName: "circle.lefthalf.filled")
                         }
+                        .accessibilityLabel("Appearance")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showNewSheet = true } label: {
+                            Image(systemName: "plus")
+                        }
+                        .accessibilityLabel("New resume")
+                        .accessibilityIdentifier("add-resume-menu")
                     }
                 }
                 .navigationDestination(for: Resume.self) { resume in
                     ModeSwitcherView(resume: resume)
                 }
-                .onAppear {
-                    print("📋 RootView appeared. Resumes count: \(resumes.count)")
-                    // Also try to fetch directly from context to verify
-                    let descriptor = FetchDescriptor<Resume>(sortBy: [SortDescriptor(\.title)])
-                    if let fetched = try? context.fetch(descriptor) {
-                        print("📋 Direct fetch from context: \(fetched.count) resumes")
-                        for (index, r) in fetched.enumerated() {
-                            print("   [\(index)] \(r.title) - \(r.person.fullName) (ID: \(r.id))")
+                .sheet(isPresented: $showNewSheet) {
+                    NewResumeSheet(onCreate: { useSample, template in
+                        create(useSample: useSample, template: template)
+                    }, onImport: { resume in
+                        insert(resume)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            path.append(resume)
                         }
-                    }
-                    for (index, r) in resumes.enumerated() {
-                        print("   [\(index)] \(r.title) - \(r.person.fullName) (ID: \(r.id))")
-                    }
+                    })
                 }
-                .onChange(of: path) { oldValue, newValue in
-                    // When navigation path changes (user navigates back), refresh
-                    if newValue.isEmpty && !oldValue.isEmpty {
-                        // User navigated back to root - refresh the list
-                        print("🔄 User navigated back, refreshing list...")
-                        refreshID = UUID()
-                    }
+                .alert("Rename resume", isPresented: Binding(
+                    get: { renaming != nil },
+                    set: { if !$0 { renaming = nil } }
+                )) {
+                    TextField("Title", text: $renameText)
+                    Button("Save") { commitRename() }
+                    Button("Cancel", role: .cancel) { renaming = nil }
                 }
-                .id(refreshID)
-        }
-    }
-    
-    private var resumeList: some View {
-        List {
-            Section("Resumes") {
-                if resumes.isEmpty {
-                    emptyStateView
-                } else {
-                    resumeRows
+                .confirmationDialog(
+                    "Delete this resume?",
+                    isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                    titleVisibility: .visible,
+                    presenting: deleting
+                ) { resume in
+                    Button("Delete", role: .destructive) { delete(resume) }
+                } message: { resume in
+                    Text(resume.isDeleted || resume.modelContext == nil
+                         ? "This resume will be permanently removed."
+                         : "\"\(resume.title)\" will be permanently removed.")
                 }
-            }
-        }
-        .refreshable {
-            // Pull to refresh - force SwiftData to reload
-            print("🔄 Refreshing resumes...")
-            // The @Query should automatically update, but we can force a view refresh
-            await MainActor.run {
-                refreshID = UUID()
-            }
-        }
-    }
-    
-    private var emptyStateView: some View {
-        Text("No resumes yet. Tap + to create one.")
-            .foregroundStyle(.secondary)
-            .padding(.vertical, 8)
-    }
-    
-    private var resumeRows: some View {
-        ForEach(resumes) { r in
-            NavigationLink(value: r) {
-                resumeRowView(resume: r)
-            }
-        }
-        .onDelete(perform: delete)
-    }
-    
-    private func resumeRowView(resume: Resume) -> some View {
-        VStack(alignment: .leading) {
-            Text(resume.person.fullName).font(.headline)
-            Text(resume.person.headline).foregroundStyle(.secondary)
         }
     }
 
-    private func delete(at offsets: IndexSet) {
-        offsets.map { resumes[$0] }.forEach(context.delete)
+    // MARK: - Content
+
+    @ViewBuilder
+    private var content: some View {
+        if resumes.isEmpty {
+            ContentUnavailableView {
+                Label("No resumes yet", systemImage: "doc.text")
+            } description: {
+                Text("Create your first resume, or start from a sample to see how it looks.")
+            } actions: {
+                Button("New resume") { showNewSheet = true }
+                    .buttonStyle(.primary)
+                    .frame(maxWidth: 260)
+            }
+            .accessibilityIdentifier("resume-empty-state")
+        } else if filtered.isEmpty {
+            ContentUnavailableView.search(text: search)
+        } else {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 240), spacing: 16)], spacing: 22) {
+                    ForEach(filtered) { resume in
+                        NavigationLink(value: resume) {
+                            ResumeCard(resume: resume)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button { beginRename(resume) } label: { Label("Rename", systemImage: "pencil") }
+                            Button { duplicate(resume) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                            Divider()
+                            Button(role: .destructive) { deleting = resume } label: { Label("Delete", systemImage: "trash") }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .accessibilityIdentifier("resume-list")
+        }
+    }
+
+    // MARK: - Actions
+
+    private func create(useSample: Bool, template: ResumeTemplate) {
+        let resume = useSample ? SampleResume.make() : SampleResume.blank()
+        resume.theme.template = template
+        insert(resume)
+        // Let the sheet finish dismissing before pushing the editor.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            path.append(resume)
+        }
+    }
+
+    /// Inserts a resume and everything it owns. Nested models go in first.
+    private func insert(_ resume: Resume) {
+        context.insert(resume.theme)
+        for section in resume.sections {
+            section.items.forEach { context.insert($0) }
+            context.insert(section)
+        }
+        context.insert(resume)
         try? context.save()
     }
 
-    private func addSample() {
-        print("➕ Adding sample resume...")
-        
-        // Create detailed experience items
-        let autodeskExp = ItemModel(
-            headline: "LEAD IOS ENGINEER, NOVA APPS",
-            subheadline: "2022-PRESENT",
-            startDate: Date(timeIntervalSince1970: 1640995200), // Jan 1, 2022
-            endDate: nil,
-            bullets: [
-                "Lead a multi-platform squad delivering quarterly releases of the Nova productivity suite, improving mobile MAU by 18% and sustaining 99% crash-free sessions.",
-                "Own full-stack delivery across SwiftUI, Kotlin, and Spring Boot services, coordinating requirements with design, QA, and platform guilds.",
-                "Designed secure sync APIs for file collaboration and permissions, partnering with infra teams to roll out zero-downtime migrations.",
-                "Built an offline-first sync engine (Core Data + background tasks) that reduced failed writes in low-connectivity regions by 40%.",
-                "Piloted on-device ML document tagging, compressing the model to under 40 MB while keeping inference latency below 50 ms."
-            ],
-            meta: ["location": "Austin, TX"]
+    private func duplicate(_ source: Resume) {
+        let copy = Resume(
+            title: source.title + " copy",
+            person: source.person,
+            sections: source.orderedSections.map { $0.duplicated() },
+            theme: source.theme.duplicated(),
+            layoutMode: source.layoutMode,
+            blocks: source.blocks
         )
-        
-        // Create Summary section (no "Summary" headline - just bullets)
-        let summaryItem = ItemModel(
-            headline: "",
-            subheadline: nil,
-            startDate: nil,
-            endDate: nil,
-            bullets: [
-                "Lead Mobile Engineer with 9+ years architecting secure, high-performance apps across productivity, fintech, and health. Ships user-facing features end to end, partners tightly with product, and keeps quality/observability top of mind. Comfortable leading teams through ambiguous roadmaps and mentoring engineers across platforms."
-            ],
-            meta: [:]
-        )
-        
-        // Create Skills section items
-        let mobileSkills = ItemModel(
-            headline: "Mobile Development (Primary)",
-            subheadline: nil,
-            startDate: nil,
-            endDate: nil,
-            bullets: [
-                "iOS: Swift, SwiftUI, Objective-C, Combine, CoreData, SiriKit, AVFoundation, MapKit, CoreML",
-                "Flutter: Dart, Bloc, Provider, Cupertino & Material libraries",
-                "Android: Kotlin, Jetpack, Compose, Retrofit",
-                "Architecture: MVVM, Clean Architecture, modularization"
-            ],
-            meta: [:]
-        )
-        
-        let backendSkills = ItemModel(
-            headline: "Backend & Microservices",
-            subheadline: nil,
-            startDate: nil,
-            endDate: nil,
-            bullets: [
-                "Spring Boot, Spring Batch, RESTful APIs, GraphQL, Docker, Java"
-            ],
-            meta: [:]
-        )
-        
-        let cicdSkills = ItemModel(
-            headline: "CI/CD & Observability",
-            subheadline: nil,
-            startDate: nil,
-            endDate: nil,
-            bullets: [
-                "Jenkins, GitHub Actions, Fastlane, Docker, XCTest, Appium, Firebase",
-                "Certified ScrumMaster (CSM) • AWS Solutions Architect training"
-            ],
-            meta: [:]
-        )
-        
-        let securitySkills = ItemModel(
-            headline: "Security & Compliance",
-            subheadline: nil,
-            startDate: nil,
-            endDate: nil,
-            bullets: [
-                "GDPR, OAuth2, PCI-DSS, SOC2"
-            ],
-            meta: [:]
-        )
-        
-        // Create sections
-        let summarySection = SectionModel(kind: .summary, title: "Summary", items: [summaryItem], isVisible: true)
-        let skillsSection = SectionModel(kind: .skills, title: "Skills", items: [mobileSkills, backendSkills, cicdSkills, securitySkills], isVisible: true)
-        let experienceSection = SectionModel(kind: .experience, title: "Experience", items: [autodeskExp], isVisible: true)
-        
-        // Create person with full details
-        let person = Person(
-            fullName: "Jordan Rivera",
-            headline: "Lead Mobile Engineer",
-            email: "jordan.rivera@example.com",
-            phone: "+1-555-010-2048",
-            location: "Austin, TX",
-            links: [
-                LinkItem(label: "LinkedIn", url: "https://linkedin.com/in/sample-candidate"),
-                LinkItem(label: "GitHub", url: "https://github.com/sample"),
-                LinkItem(label: "Website", url: "https://sample.dev")
-            ]
-        )
-        
-        var resume = Resume(
-            title: "Sample Resume - Lead Mobile Engineer",
-            person: person,
-            sections: [summarySection, skillsSection, experienceSection],
-            theme: .default,
-            layoutMode: .structured
-        )
-        
-        // Reorder sections: Summary first, then Skills
-        hoistSummaryAndSkills(&resume)
-        
-        print("📝 Inserting resume: \(resume.title)")
-        print("   - Sections: \(resume.sections.count)")
-        print("   - Person: \(resume.person.fullName)")
-        
-        // Check if theme already exists (ThemeModel has unique id)
-        // Fetch all themes and find matching one, or use the default
-        let allThemes = try? context.fetch(FetchDescriptor<ThemeModel>())
-        let existingTheme = allThemes?.first(where: { $0.id == resume.theme.id })
-        
-        // Use existing theme or insert new one
-        let themeToUse = existingTheme ?? resume.theme
-        if existingTheme == nil {
-            context.insert(themeToUse)
+        copy.photoData = source.photoData
+        copy.renumber()
+        insert(copy)
+    }
+
+    private func beginRename(_ resume: Resume) {
+        renameText = resume.title
+        renaming = resume
+    }
+
+    private func commitRename() {
+        let title = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let resume = renaming, !title.isEmpty {
+            resume.title = title
+            resume.touch()
+            try? context.save()
         }
-        
-        // Insert all nested models first (SwiftData requirement)
+        renaming = nil
+    }
+
+    private func delete(_ resume: Resume) {
+        deleting = nil
+        renaming = nil
+        let theme = resume.theme
         for section in resume.sections {
-            context.insert(section)
-            for item in section.items {
-                context.insert(item)
-            }
+            Array(section.items).forEach { context.delete($0) }
+            context.delete(section)
         }
-        
-        // Update resume to use the theme
-        resume.theme = themeToUse
-        
-        // Then insert the resume
-        context.insert(resume)
-        
-        print("💾 Attempting to save resume...")
-        print("   - Resume ID: \(resume.id)")
-        print("   - Theme ID: \(resume.theme.id)")
-        print("   - Sections count: \(resume.sections.count)")
-        
-        do {
-            try context.save()
-            print("✅ Context.save() completed without error")
-            
-            // Verify the save worked by fetching directly
-            let descriptor = FetchDescriptor<Resume>(sortBy: [SortDescriptor(\.title)])
-            let fetched = try context.fetch(descriptor)
-            print("📊 Direct fetch after save: \(fetched.count) resumes")
-            for r in fetched {
-                print("   - \(r.title) (ID: \(r.id))")
-            }
-            
-            // Force query to refresh by triggering a view update
-            refreshID = UUID()
-            
-            // Small delay to ensure SwiftData has processed the save
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                print("📋 After save delay:")
-                print("   - @Query count: \(self.resumes.count)")
-                let delayedFetch = try? self.context.fetch(FetchDescriptor<Resume>())
-                print("   - Direct fetch count: \(delayedFetch?.count ?? 0)")
-                // Navigate to the newly created resume
-                self.path.append(resume)
-            }
-        } catch {
-            print("❌ Error saving resume: \(error)")
-            print("Error details: \(error.localizedDescription)")
-            if let nsError = error as NSError? {
-                print("   Domain: \(nsError.domain)")
-                print("   Code: \(nsError.code)")
-                print("   UserInfo: \(nsError.userInfo)")
-            }
+        context.delete(resume)
+        context.delete(theme)
+        try? context.save()
+    }
+}
+
+// MARK: - Card
+
+private struct ResumeCard: View {
+    let resume: Resume
+
+    private static let relative: RelativeDateTimeFormatter = {
+        let f = RelativeDateTimeFormatter()
+        f.unitsStyle = .short
+        return f
+    }()
+
+    var body: some View {
+        // A deleted model can still be rendered for one frame; reading its
+        // properties then is a fatal SwiftData error.
+        if resume.isDeleted || resume.modelContext == nil {
+            Color.clear.frame(height: 1)
+        } else {
+            card
         }
     }
-    
-    private func addEmpty() {
-        print("➕ Creating empty resume...")
-        
-        // Create a minimal empty resume
-        let person = Person(
-            fullName: "Your Name",
-            headline: "Your Title",
-            email: "your.email@example.com",
-            phone: "+1-XXX-XXX-XXXX",
-            location: "City, Country",
-            links: []
-        )
-        
-        let resume = Resume(
-            title: "New Resume",
-            person: person,
-            sections: [],
-            theme: .default,
-            layoutMode: .structured
-        )
-        
-        print("📝 Inserting empty resume: \(resume.title)")
-        
-        // Check if theme already exists
-        let allThemes = try? context.fetch(FetchDescriptor<ThemeModel>())
-        let existingTheme = allThemes?.first(where: { $0.id == resume.theme.id })
-        
-        // Use existing theme or insert new one
-        let themeToUse = existingTheme ?? resume.theme
-        if existingTheme == nil {
-            context.insert(themeToUse)
-        }
-        
-        // Update resume to use the theme
-        resume.theme = themeToUse
-        
-        // Insert the resume
-        context.insert(resume)
-        
-        print("💾 Attempting to save empty resume...")
-        print("   - Resume ID: \(resume.id)")
-        print("   - Theme ID: \(resume.theme.id)")
-        
-        do {
-            try context.save()
-            print("✅ Empty resume saved successfully")
-            
-            // Verify the save worked
-            let descriptor = FetchDescriptor<Resume>(sortBy: [SortDescriptor(\.title)])
-            let fetched = try context.fetch(descriptor)
-            print("📊 Direct fetch after save: \(fetched.count) resumes")
-            
-            // Force query to refresh
-            refreshID = UUID()
-            
-            // Navigate to the newly created resume
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                print("📋 After save delay, @Query count: \(self.resumes.count)")
-                self.path.append(resume)
-            }
-        } catch {
-            print("❌ Error saving empty resume: \(error)")
-            print("Error details: \(error.localizedDescription)")
-            if let nsError = error as NSError? {
-                print("   Domain: \(nsError.domain)")
-                print("   Code: \(nsError.code)")
-                print("   UserInfo: \(nsError.userInfo)")
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PageThumbnail(document: ResumeDocument(resume: resume), style: ResumeStyle(theme: resume.theme))
+                .shadow(color: .black.opacity(0.14), radius: 6, y: 3)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(resume.title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Text("Edited \(Self.relative.localizedString(for: min(resume.updatedAt, Date().addingTimeInterval(-1)), relativeTo: Date()))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
-    }
-    
-    private func hoistSummaryAndSkills(_ r: inout Resume) {
-        let order: [SectionKind] = [.summary, .skills]
-        r.sections.sort { a, b in
-            let ia = order.firstIndex(of: a.kind) ?? Int.max
-            let ib = order.firstIndex(of: b.kind) ?? Int.max
-            if ia != ib { return ia < ib }
-            return a.title < b.title
-        }
-        // Strip accidental duplicate "Summary" heading lines inside the Summary item
-        if let i = r.sections.firstIndex(where: { $0.kind == .summary }),
-           !r.sections[i].items.isEmpty,
-           r.sections[i].items[0].headline.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "summary" {
-            r.sections[i].items[0].headline = ""  // keep only the paragraph bullets/body
-        }
+        .contentShape(Rectangle())
     }
 }

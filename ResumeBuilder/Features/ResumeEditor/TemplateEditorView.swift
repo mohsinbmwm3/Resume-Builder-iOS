@@ -1,407 +1,516 @@
 import SwiftUI
 import SwiftData
 
+/// The content editor: a profile card, a links card, then one card per resume section.
 struct TemplateEditorView: View {
-    @Binding var resume: Resume
-    @State private var selectedSectionID: UUID?
-    @State private var showSectionPicker = false
-    @Environment(\.horizontalSizeClass) private var hSize
+    @Bindable var resume: Resume
     @Environment(\.modelContext) private var context
+    @State private var collapsed: Set<UUID> = []
+    @State private var showSectionPicker = false
+    @State private var pendingDelete: SectionModel?
+    @State private var showReorder = false
 
     var body: some View {
-        Group {
-            if hSize == .compact {
-                formList
-                    .listStyle(.insetGrouped)
-            } else {
-                HStack(spacing: 0) {
-                    formList
-                        .frame(minWidth: 320, idealWidth: 360, maxWidth: 420)
-                        .listStyle(.insetGrouped)
+        ScrollView {
+            VStack(spacing: 16) {
+                if resume.theme.template.supportsPhoto {
+                    PhotoCard(resume: resume)
+                }
+                ProfileCard(person: $resume.person, aiContext: { AIContext.text(for: resume) })
+                LinksCard(person: $resume.person)
 
-                    Divider()
+                ForEach(resume.orderedSections) { section in
+                    SectionCard(
+                        section: section,
+                        resume: resume,
+                        context: context,
+                        isCollapsed: collapsedBinding(for: section.id),
+                        onDelete: { pendingDelete = section }
+                    )
+                }
 
-                    TemplatePreview(resume: resume)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Button { showSectionPicker = true } label: {
+                    Label("Add new section", systemImage: "plus.circle.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.soft)
+                .accessibilityIdentifier("template-add-section")
+
+                if resume.sections.count > 1 {
+                    Button { showReorder = true } label: {
+                        Label("Reorder sections and entries", systemImage: "arrow.up.arrow.down")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.soft)
+                    .accessibilityIdentifier("template-reorder")
                 }
             }
+            .padding(16)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Ensure editor also paints a full-screen background
-        .background(Color(.systemBackground).ignoresSafeArea())
-        .confirmationDialog("Select Section Type", isPresented: $showSectionPicker, titleVisibility: .visible) {
-            Button("Summary") { addSection(kind: .summary) }
-            Button("Experience") { addSection(kind: .experience) }
-            Button("Education") { addSection(kind: .education) }
-            Button("Skills") { addSection(kind: .skills) }
-            Button("Projects") { addSection(kind: .projects) }
-            Button("Achievements") { addSection(kind: .achievements) }
-            Button("Custom") { addSection(kind: .custom) }
+        .sheet(isPresented: $showReorder) {
+            ReorderSheet(resume: resume)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .accessibilityIdentifier("template-editor-list")
+        .confirmationDialog("Select section type", isPresented: $showSectionPicker, titleVisibility: .visible) {
+            ForEach(SectionKind.allCases) { kind in
+                Button(kind.defaultTitle) { addSection(kind) }
+            }
             Button("Cancel", role: .cancel) { }
         }
-    }
-
-    private var formList: some View {
-        List(selection: $selectedSectionID) {
-            Section("Profile") {
-                TextField("Full name", text: Binding(get: { resume.person.fullName }, set: { resume.person.fullName = $0 }))
-                TextField("Headline", text: Binding(get: { resume.person.headline }, set: { resume.person.headline = $0 }))
-                TextField("Email", text: Binding(get: { resume.person.email }, set: { resume.person.email = $0 }))
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.emailAddress)
-                    .autocorrectionDisabled()
-                TextField("Phone", text: Binding(get: { resume.person.phone }, set: { resume.person.phone = $0 }))
-                    .keyboardType(.phonePad)
-                TextField("Location", text: Binding(get: { resume.person.location }, set: { resume.person.location = $0 }))
-            }
-            
-            // Links editor
-            Section("Links") {
-                if resume.person.links.isEmpty {
-                    Text("Add LinkedIn, GitHub, Medium…")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                
-                ForEach($resume.person.links) { $link in
-                    VStack(alignment: .leading, spacing: 8) {
-                        TextField("Label (e.g., LinkedIn)", text: $link.label)
-                        TextField("URL (https://…)", text: $link.url)
-                            .textInputAutocapitalization(.never)
-                            .keyboardType(.URL)
-                            .autocorrectionDisabled()
-                    }
-                    .padding(.vertical, 4)
-                }
-                .onDelete { idx in resume.person.links.remove(atOffsets: idx) }
-                
-                Button {
-                    resume.person.links.append(.init(label: "LinkedIn", url: "https://"))
-                } label: {
-                    Label("Add Link", systemImage: "link.badge.plus")
-                }
-            }
-
-            Section("Sections") {
-                ForEach($resume.sections) { $section in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            TextField("Section Title (e.g., Skills)", text: $section.title)
-                                .font(.headline)
-                            Toggle("", isOn: $section.isVisible)
-                        }
-                        
-                        if section.isVisible {
-                            if section.kind == .summary {
-                                // SPECIAL CASE: Summary = single multiline paragraph
-                                SummarySectionEditor(section: $section, context: context)
-                            } else {
-                                // All other sections keep the existing item-based UI
-                                ItemsListView(section: $section, context: context)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 4)
-                    .onChange(of: section.items.count) { _, _ in
-                        // Save when items are added/removed
-                        try? context.save()
-                    }
-                }
-                .onMove { from, to in
-                    resume.sections.move(fromOffsets: from, toOffset: to)
-                    try? context.save()
-                }
-                Button { showSectionPicker = true } label: { Label("Add New Section", systemImage: "text.badge.plus") }
-                    .buttonStyle(.bordered)
-            }
+        .confirmationDialog(
+            "Delete this section?",
+            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { section in
+            Button("Delete", role: .destructive) { delete(section) }
+        } message: { section in
+            Text("\"\(section.title)\" and everything in it will be removed.")
         }
     }
 
-    private func addSection(kind: SectionKind) {
-        let title: String
-        switch kind {
-        case .summary: title = "Summary"
-        case .experience: title = "Experience"
-        case .education: title = "Education"
-        case .skills: title = "Skills"
-        case .projects: title = "Projects"
-        case .achievements: title = "Achievements"
-        case .custom: title = "Custom"
-        }
-        
-        // Create a fresh new section with empty item (with explicit UUID)
-        let newItem = ItemModel(
-            id: UUID(),
-            headline: "",
-            subheadline: nil,
-            startDate: nil,
-            endDate: nil,
-            bullets: [],
-            meta: [:]
+    private func collapsedBinding(for id: UUID) -> Binding<Bool> {
+        Binding(
+            get: { collapsed.contains(id) },
+            set: { isCollapsed in
+                if isCollapsed { collapsed.insert(id) } else { collapsed.remove(id) }
+            }
         )
-        // Insert item into context first (SwiftData requirement)
-        context.insert(newItem)
-        
-        let newSection = SectionModel(kind: kind, title: title, items: [newItem], isVisible: true)
-        // Insert section into context
-        context.insert(newSection)
-        // Append to resume sections
-        resume.sections.append(newSection)
-        // Save immediately
+    }
+
+    private func addSection(_ kind: SectionKind) {
+        let item = ItemModel(headline: "")
+        context.insert(item)
+        let section = SectionModel(kind: kind, title: kind.defaultTitle, items: [item])
+        context.insert(section)
+        resume.appendSection(section)
+        try? context.save()
+    }
+
+    private func delete(_ section: SectionModel) {
+        resume.sections.removeAll { $0.id == section.id }
+        Array(section.items).forEach { context.delete($0) }
+        context.delete(section)
+        resume.renumber()
+        try? context.save()
+        pendingDelete = nil
+    }
+}
+
+// MARK: - Profile
+
+private struct ProfileCard: View {
+    @Binding var person: Person
+    let aiContext: () -> String
+
+    var body: some View {
+        CardSection(title: "Profile", symbol: "person.crop.circle") {
+            LabeledField(title: "Full name", text: $person.fullName)
+            HStack(alignment: .bottom, spacing: 4) {
+                LabeledField(title: "Headline", text: $person.headline)
+                AIWriteMenu(kind: .headline, text: $person.headline, context: aiContext)
+            }
+            LabeledField(title: "Email", text: $person.email, error: ContactValidation.emailError(person.email))
+                .keyboardType(.emailAddress)
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onChange(of: person.email) { _, new in
+                    let clean = ContactValidation.sanitizeEmail(new)
+                    if clean != new { person.email = clean }
+                }
+            LabeledField(title: "Phone", text: $person.phone, error: ContactValidation.phoneError(person.phone))
+                .keyboardType(.phonePad)
+                .textContentType(.telephoneNumber)
+                .onChange(of: person.phone) { _, new in
+                    let clean = ContactValidation.sanitizePhone(new)
+                    if clean != new { person.phone = clean }
+                }
+            LabeledField(title: "Location", text: $person.location)
+        }
+    }
+}
+
+private struct LinksCard: View {
+    @Binding var person: Person
+
+    var body: some View {
+        CardSection(title: "Links", symbol: "link") {
+            if person.links.isEmpty {
+                Text("Add LinkedIn, GitHub, a portfolio, or anything else recruiters should see.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach($person.links) { $link in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(link.label.isEmpty ? "New link" : link.label)
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Button(role: .destructive) {
+                            let id = link.id
+                            person.links.removeAll { $0.id == id }
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .accessibilityLabel("Delete link")
+                    }
+                    LabeledField(title: "Label", text: $link.label)
+                    LabeledField(title: "URL", text: $link.url, error: ContactValidation.urlError(link.url))
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        .autocorrectionDisabled()
+                }
+                .padding(12)
+                .background(Color.appNested, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            Menu {
+                Button("LinkedIn") { add("LinkedIn", "https://linkedin.com/in/") }
+                Button("GitHub") { add("GitHub", "https://github.com/") }
+                Button("Portfolio") { add("Portfolio", "https://") }
+                Button("Other") { add("", "https://") }
+            } label: {
+                Label("Add link", systemImage: "link.badge.plus")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.soft)
+        }
+    }
+
+    private func add(_ label: String, _ url: String) {
+        person.links.append(LinkItem(label: label, url: url))
+    }
+}
+
+// MARK: - Section card
+
+private struct SectionCard: View {
+    @Bindable var section: SectionModel
+    let resume: Resume
+    let context: ModelContext
+    @Binding var isCollapsed: Bool
+    let onDelete: () -> Void
+
+    private var position: (isFirst: Bool, isLast: Bool) {
+        let all = resume.orderedSections
+        let index = all.firstIndex(where: { $0.id == section.id }) ?? 0
+        return (index == 0, index == all.count - 1)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+            if section.isVisible && !isCollapsed {
+                if section.kind == .summary {
+                    SummaryEditor(section: section, context: context, aiContext: { AIContext.text(for: resume) })
+                } else {
+                    itemsEditor
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .opacity(section.isVisible ? 1 : 0.6)
+        .animation(.snappy, value: isCollapsed)
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            IconBadge(symbol: section.kind.symbolName)
+
+            TextField("Section title", text: $section.title)
+                .font(.headline)
+
+            if section.isVisible {
+                Button {
+                    isCollapsed.toggle()
+                } label: {
+                    Image(systemName: isCollapsed ? "chevron.down" : "chevron.up")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, height: 32)
+                }
+                .accessibilityLabel(isCollapsed ? "Expand section" : "Collapse section")
+            }
+
+            Menu {
+                Button { resume.moveSection(section, by: -1) } label: { Label("Move up", systemImage: "arrow.up") }
+                    .disabled(position.isFirst)
+                Button { resume.moveSection(section, by: 1) } label: { Label("Move down", systemImage: "arrow.down") }
+                    .disabled(position.isLast)
+                Button { section.isVisible.toggle() } label: {
+                    Label(section.isVisible ? "Hide from resume" : "Show on resume",
+                          systemImage: section.isVisible ? "eye.slash" : "eye")
+                }
+                Divider()
+                Button(role: .destructive, action: onDelete) { Label("Delete section", systemImage: "trash") }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 32, height: 32)
+            }
+            .accessibilityLabel("Section options")
+        }
+    }
+
+    private var itemsEditor: some View {
+        VStack(spacing: 12) {
+            ForEach(section.orderedItems) { item in
+                ItemCard(item: item, section: section, context: context)
+            }
+
+            Button { addItem() } label: {
+                Label("Add \(section.kind.itemNoun)", systemImage: "plus")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.soft)
+        }
+    }
+
+    private func addItem() {
+        let item = ItemModel(headline: "")
+        context.insert(item)
+        section.items.append(item)
+        section.insertItem(item, after: nil)
         try? context.save()
     }
 }
 
-// Wrapper to maintain stable item identity and order
-private struct ItemWrapper: Identifiable {
-    let id: UUID
-    let index: Int
-    let item: ItemModel
-}
+// MARK: - Summary
 
-// Separate view to maintain stable item order and prevent copying
-private struct ItemsListView: View {
-    @Binding var section: SectionModel
+private struct SummaryEditor: View {
+    @Bindable var section: SectionModel
     let context: ModelContext
-    @State private var itemOrder: [UUID] = []
-    @State private var hasInitialized = false
-    
-    var body: some View {
-        Group {
-            // Create wrappers in the stored order
-            let wrappers = itemOrder.compactMap { itemID -> ItemWrapper? in
-                guard let index = section.items.firstIndex(where: { $0.id == itemID }),
-                      index < section.items.count else { return nil }
-                return ItemWrapper(id: itemID, index: index, item: section.items[index])
-            }
-            
-            ForEach(wrappers) { wrapper in
-                ItemEditorView(
-                    item: Binding(
-                        get: { 
-                            // Get item by ID from the actual array
-                            guard let index = section.items.firstIndex(where: { $0.id == wrapper.id }),
-                                  index < section.items.count else {
-                                return ItemModel(headline: "", bullets: [])
-                            }
-                            return section.items[index]
-                        },
-                        set: { newValue in
-                            // Find the item by ID and update it
-                            guard let index = section.items.firstIndex(where: { $0.id == wrapper.id }),
-                                  index < section.items.count else { return }
-                            
-                            // Create a completely new array to ensure SwiftData detects the change
-                            var updatedItems = section.items
-                            updatedItems[index] = newValue
-                            section.items = updatedItems
-                            
-                            // Save immediately when item is modified
-                            try? context.save()
-                        }
-                    ),
-                    sectionKind: section.kind
-                )
-                .id("section-\(section.id.uuidString)-item-\(wrapper.id.uuidString)")
-            }
-            .onDelete { indexSet in
-                // Delete from both order array and actual items array
-                let idsToRemove = indexSet.map { wrappers[$0].id }
-                itemOrder.removeAll { idsToRemove.contains($0) }
-                section.items.removeAll { idsToRemove.contains($0.id) }
-                // Save when items are deleted
-                try? context.save()
-            }
-            
-            Button {
-                // Create a completely fresh new item with empty values
-                let newItem = ItemModel(
-                    id: UUID(),
-                    headline: "",
-                    subheadline: nil,
-                    startDate: nil,
-                    endDate: nil,
-                    bullets: [],
-                    meta: [:]
-                )
-                // Insert the item into context first (SwiftData requirement)
-                context.insert(newItem)
-                // Append to the end of both arrays (maintains order)
-                section.items.append(newItem)
-                itemOrder.append(newItem.id)
-                // Save immediately to persist the change
-                try? context.save()
-            } label: {
-                Label("Add Item to Section", systemImage: "plus")
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-        }
-        .onAppear {
-            if !hasInitialized {
-                initializeOrder()
-                hasInitialized = true
-            }
-        }
-        .onChange(of: section.items.count) { oldCount, newCount in
-            // Only sync if items were added (not deleted, as deletion is handled explicitly)
-            if newCount > oldCount {
-                // Find new items and add them to the end of order
-                let currentIDs = Set(itemOrder)
-                let newIDs = section.items.map { $0.id }.filter { !currentIDs.contains($0) }
-                itemOrder.append(contentsOf: newIDs)
-            }
-        }
-    }
-    
-    private func initializeOrder() {
-        // Initialize order from current items array order
-        itemOrder = section.items.map { $0.id }
-    }
-}
-
-// Separate view for each item to ensure proper binding isolation
-private struct ItemEditorView: View {
-    @Binding var item: ItemModel
-    let sectionKind: SectionKind
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            // Use explicit bindings to prevent cross-contamination
-            TextField("Item Title (e.g., Skill Name)", text: Binding(
-                get: { item.headline },
-                set: { newValue in
-                    var updatedItem = item
-                    updatedItem.headline = newValue
-                    item = updatedItem
-                }
-            ))
-            .font(.subheadline)
-            
-            TextField("Subtitle or Description (optional)", text: Binding(
-                get: { item.subheadline ?? "" },
-                set: { newValue in
-                    var updatedItem = item
-                    updatedItem.subheadline = newValue.isEmpty ? nil : newValue
-                    item = updatedItem
-                }
-            ))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            
-            // Show bullets for editing (always show for skills, or if bullets exist)
-            if sectionKind == .skills || !item.bullets.isEmpty {
-                Text("Details:")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 2)
-                ForEach(item.bullets.indices, id: \.self) { bulletIndex in
-                    HStack(alignment: .top, spacing: 4) {
-                        Text("•")
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 2)
-                        TextField("Detail point", text: Binding(
-                            get: { 
-                                guard bulletIndex < item.bullets.count else { return "" }
-                                return item.bullets[bulletIndex]
-                            },
-                            set: { newValue in
-                                var updatedItem = item
-                                guard bulletIndex < updatedItem.bullets.count else { return }
-                                updatedItem.bullets[bulletIndex] = newValue
-                                item = updatedItem
-                            }
-                        ), axis: .vertical)
-                        .lineLimit(3...6)
-                    }
-                    .padding(.vertical, 1)
-                }
-                .onDelete { indexSet in
-                    var updatedItem = item
-                    updatedItem.bullets.remove(atOffsets: indexSet)
-                    item = updatedItem
-                }
-                Button {
-                    var updatedItem = item
-                    updatedItem.bullets.append("")
-                    item = updatedItem
-                } label: {
-                    Label("Add Detail", systemImage: "plus.circle")
-                }
-                .buttonStyle(.borderless)
-                .controlSize(.small)
-                .font(.caption)
-            } else if sectionKind != .summary {
-                // For non-skills sections, show option to add bullets
-                Button {
-                    var updatedItem = item
-                    updatedItem.bullets.append("")
-                    item = updatedItem
-                } label: {
-                    Label("Add Detail Point", systemImage: "plus.circle")
-                }
-                .buttonStyle(.borderless)
-                .controlSize(.small)
-                .font(.caption)
-            }
-        }
-        .padding(.vertical, 2)
-        .padding(.leading, 8)
-    }
-}
-
-// MARK: - Summary editor (multiline paragraph)
-private struct SummarySectionEditor: View {
-    @Binding var section: SectionModel
-    let context: ModelContext
+    let aiContext: () -> String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Summary text")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            HStack(alignment: .center) {
+                Text("Two to four sentences about your experience and goals. Leave a blank line to start a new paragraph.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                AIWriteMenu(kind: .summary, text: text, context: aiContext)
+            }
 
-            TextEditor(text: Binding(
-                get: {
-                    // Ensure we always have at least one item backing the summary
-                    if section.items.isEmpty {
-                        let newItem = ItemModel(
-                            id: UUID(),
-                            headline: "",
-                            subheadline: nil,
-                            startDate: nil,
-                            endDate: nil,
-                            bullets: [],
-                            meta: [:]
-                        )
-                        context.insert(newItem)
-                        section.items = [newItem]
-                        try? context.save()
+            TextEditor(text: text)
+                .frame(minHeight: 140, alignment: .topLeading)
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .background(Color.appField, in: RoundedRectangle(cornerRadius: AppTheme.fieldRadius, style: .continuous))
+        }
+    }
+
+    private var text: Binding<String> {
+        Binding(
+            get: {
+                guard let item = section.orderedItems.first else { return "" }
+                // Older data kept paragraphs in `bullets`.
+                return item.bullets.isEmpty ? item.headline : item.bullets.joined(separator: "\n\n")
+            },
+            set: { newValue in
+                let item: ItemModel
+                if let existing = section.orderedItems.first {
+                    item = existing
+                } else {
+                    item = ItemModel(headline: "")
+                    context.insert(item)
+                    section.items.append(item)
+                }
+                item.headline = newValue
+                item.bullets = []
+            }
+        )
+    }
+}
+
+// MARK: - Item card
+
+private struct ItemCard: View {
+    @Bindable var item: ItemModel
+    let section: SectionModel
+    let context: ModelContext
+
+    private var kind: SectionKind { section.kind }
+
+    private var position: (isFirst: Bool, isLast: Bool) {
+        let all = section.orderedItems
+        let index = all.firstIndex(where: { $0.id == item.id }) ?? 0
+        return (index == 0, index == all.count - 1)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(item.headline.isEmpty ? "New \(kind.itemNoun)" : item.headline)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Spacer()
+                Menu {
+                    Button { section.moveItem(item, by: -1) } label: { Label("Move up", systemImage: "arrow.up") }
+                        .disabled(position.isFirst)
+                    Button { section.moveItem(item, by: 1) } label: { Label("Move down", systemImage: "arrow.down") }
+                        .disabled(position.isLast)
+                    Button { duplicate() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                    Divider()
+                    Button(role: .destructive) { remove() } label: { Label("Delete", systemImage: "trash") }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, height: 28)
+                }
+                .accessibilityLabel("Item options")
+            }
+
+            LabeledField(title: kind.headlinePlaceholder, text: $item.headline)
+            LabeledField(title: kind.subheadlinePlaceholder, text: Binding($item.subheadline, default: ""))
+
+            if kind.supportsLocation {
+                LabeledField(title: "Location", text: locationBinding)
+            }
+            if kind.supportsDates {
+                dateControls
+            }
+
+            bulletEditor
+        }
+        .padding(12)
+        .background(Color.appNested, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    // MARK: Location and dates
+
+    private var locationBinding: Binding<String> {
+        Binding(
+            get: { item.location ?? item.meta["location"] ?? "" },
+            set: { item.location = $0.isEmpty ? nil : $0 }
+        )
+    }
+
+    private var dateControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Show dates", isOn: Binding(
+                get: { item.startDate != nil },
+                set: { on in
+                    if on {
+                        item.startDate = item.startDate ?? Date()
+                    } else {
+                        item.startDate = nil
+                        item.endDate = nil
                     }
-                    return section.items.first?.headline ?? ""
-                },
-                set: { newValue in
-                    guard !section.items.isEmpty else { return }
-                    // Update via a copy so SwiftData detects the change
-                    var updatedItems = section.items
-                    updatedItems[0].headline = newValue
-                    section.items = updatedItems
-                    try? context.save()
                 }
             ))
-            .font(.body)
-            .frame(minHeight: 140, alignment: .topLeading)
-            .scrollContentBackground(.hidden)
-            .padding(8)
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(Color(uiColor: .secondarySystemBackground))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(Color(uiColor: .separator), lineWidth: 0.5)
-            )
+
+            if let start = item.startDate {
+                DatePicker("Start", selection: Binding(
+                    get: { start },
+                    set: { newStart in
+                        item.startDate = newStart
+                        // Keep the range valid if the start moves past the end.
+                        if let end = item.endDate, end < newStart { item.endDate = newStart }
+                    }
+                ), displayedComponents: .date)
+
+                Toggle("Present", isOn: Binding(
+                    get: { item.endDate == nil },
+                    set: { present in
+                        item.endDate = present ? nil : max(Date(), item.startDate ?? Date())
+                    }
+                ))
+
+                if let end = item.endDate {
+                    DatePicker("End", selection: Binding(
+                        get: { end },
+                        set: { item.endDate = $0 }
+                    ), in: start..., displayedComponents: .date)
+                }
+            }
         }
-        .padding(.vertical, 4)
+        .font(.subheadline)
+        .tint(Color.appAccent)
+    }
+
+    // MARK: Bullets
+
+    private var bulletEditor: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(kind.bulletsLabel)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+
+            ForEach(item.bullets.indices, id: \.self) { index in
+                HStack(alignment: .top, spacing: 8) {
+                    Text("•")
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 10)
+                    TextField("Detail point", text: bulletBinding(index), axis: .vertical)
+                        .lineLimit(1...6)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(Color.appField, in: RoundedRectangle(cornerRadius: AppTheme.fieldRadius, style: .continuous))
+                    if kind != .skills {
+                        AIWriteMenu(kind: .bullet, text: bulletBinding(index), context: roleContext)
+                    }
+                    Button {
+                        removeBullet(at: index)
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 8)
+                    }
+                    .accessibilityLabel("Remove detail point")
+                }
+            }
+
+            Button {
+                item.bullets.append("")
+            } label: {
+                Label("Add \(kind == .skills ? "skill line" : "detail")", systemImage: "plus.circle")
+                    .font(.subheadline)
+            }
+            .buttonStyle(.borderless)
+            .tint(Color.appAccent)
+        }
+    }
+
+    private func roleContext() -> String {
+        let parts = [section.title, item.headline, item.subheadline ?? ""]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return parts.joined(separator: ", ")
+    }
+
+    private func bulletBinding(_ index: Int) -> Binding<String> {
+        Binding(
+            get: { index < item.bullets.count ? item.bullets[index] : "" },
+            set: { newValue in
+                if index < item.bullets.count { item.bullets[index] = newValue }
+            }
+        )
+    }
+
+    private func removeBullet(at index: Int) {
+        guard index < item.bullets.count else { return }
+        item.bullets.remove(at: index)
+    }
+
+    // MARK: Item actions
+
+    private func duplicate() {
+        let copy = item.duplicated()
+        context.insert(copy)
+        section.items.append(copy)
+        section.insertItem(copy, after: item)
+        try? context.save()
+    }
+
+    private func remove() {
+        section.items.removeAll { $0.id == item.id }
+        context.delete(item)
+        section.renumberItems()
+        try? context.save()
     }
 }
