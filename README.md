@@ -4,9 +4,23 @@ A modern iOS resume builder application built with SwiftUI and SwiftData, suppor
 
 ## Features
 
+- 🌗 **Modern, adaptive UI**: One design system (`Core/DesignSystem`) across every screen, with light, dark and system appearance
+- 🗂️ **Resume library**: Grid of live thumbnails with search, rename, duplicate and delete
+- 🧱 **Card-based editor**: Collapsible section cards, move up/down, hide, duplicate and delete, with order that persists
 - 📝 **Structured Template Mode**: Create ATS-friendly resumes with predefined sections
-- 🎨 **Free-Form Canvas Mode**: Design custom resumes with drag-and-drop blocks
-- 📄 **PDF Export**: Export your resume as a professional PDF
+- 🎨 **Ten templates in two groups**: *Color* (Modern, Accent, Banner, Sidebar, Ribbon, Profile) and *Black and white* (Classic, Compact, Plain, Elegant)
+- 🌈 **Accent color and gradient**: Color templates take any accent and fade it into a darker shade behind headers and sidebars. Black and white templates stay monochrome
+- 🤳 **Profile photo**: Sidebar, Ribbon and Profile have a photo spot. Choose from your library or take one with the camera; other templates hide the option
+- 🔧 **Formatter**: text size, margins, spacing and US Letter/A4
+- 🔍 **Preview is the export**: The live preview and thumbnails display the real PDF from one renderer (`Features/Export/PDFExport.swift`), so a template is built once and always matches
+- 🗓️ **Typed section fields**: Per-section labels, location, and start/end date pickers with "Present"
+- 📑 **Section management**: Reorder, hide, and delete sections; duplicate whole resumes
+- 🎨 **Free-Form Canvas Mode**: Page-accurate canvas with drag, resize, text styling (size, bold, italic, color, alignment), photos, layering, and "From my resume" to start from your content
+- ✅ **ATS check**: Paste a job description to see matched and missing keywords plus resume checks. Runs on-device
+- 📷 **Scan a printed resume**: Camera or photos in, editable resume out. Text recognition runs on-device
+- ✨ **On-device AI**: Writing help on bullets, summary and headline, plus an assistant that changes template, color, layout and fields. Needs iOS 26 and Apple Intelligence; everything else works without it
+- ↕️ **Drag to reorder**: Reorder sections and entries from the Content tab
+- 📄 **PDF Export**: Text-based, ATS-readable PDF with real pagination, clickable links, and page footers
 - 💾 **SwiftData Persistence**: All resumes are automatically saved using SwiftData
 - 🎯 **Clean Architecture**: Well-organized codebase following clean architecture principles
 
@@ -71,13 +85,17 @@ The project follows **Clean Architecture** principles:
 
 ## Future Enhancements
 
-- [ ] Date pickers & metadata editors for items
-- [ ] Image picker for free-form image blocks
+- [x] Date pickers & metadata editors for items
+- [x] Theme switcher (colors/fonts) and A4 paper option
+- [x] Image picker for free-form image blocks
+- [x] Drag-to-reorder sections and entries
+- [x] ATS checker (keyword match vs a pasted job description, on-device)
 - [ ] Undo/redo using UndoManager
-- [ ] Theme switcher (colors/fonts) and A4 paper option
 - [ ] Section presets (Experience/Education/Skills) templates
 - [ ] Import/export of Resume as JSON for backup
-- [ ] ATS checker (keyword density vs target JD)
+- [x] Scan a printed resume or screenshots (Vision OCR + layout detection picks the closest template)
+- [x] On-device writing help (Apple Foundation Models, iOS 26+ on Apple Intelligence devices)
+- [x] On-device assistant that edits template, color, layout, profile and summary, with undo
 
 ## License
 
