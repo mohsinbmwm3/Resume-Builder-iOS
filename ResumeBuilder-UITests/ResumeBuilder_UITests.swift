@@ -24,7 +24,7 @@ final class ResumeBuilder_UITests: XCTestCase {
     func testCreatingSampleResumeShowsEditor() throws {
         let editor = openSampleResumeFromList()
 
-        XCTAssertTrue(app.navigationBars["Sample resume"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Software engineer sample"].waitForExistence(timeout: 5))
         XCTAssertTrue(editor.staticTexts["Profile"].exists)
         XCTAssertTrue(app.buttons["template-add-section"].exists)
     }

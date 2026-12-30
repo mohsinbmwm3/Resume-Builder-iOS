@@ -4,13 +4,15 @@ import SwiftUI
 struct NewResumeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var useSample = false
+    @State private var starterID = StarterLibrary.defaultID
     @State private var template: ResumeTemplate = .classic
     // Un-inserted sample used only to draw the template previews.
     @State private var previewResume = SampleResume.make()
 
     @State private var showScan = false
 
-    let onCreate: (_ useSample: Bool, _ template: ResumeTemplate) -> Void
+    /// `starter` is nil for a blank resume.
+    let onCreate: (_ starter: ResumeStarter?, _ template: ResumeTemplate) -> Void
     /// Receives a resume built from a scan. The caller inserts it and opens the editor.
     let onImport: (Resume) -> Void
 
@@ -19,6 +21,7 @@ struct NewResumeSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     startingPoint
+                    if useSample { starterPicker }
                     templates
                 }
                 .padding(16)
@@ -39,7 +42,7 @@ struct NewResumeSheet: View {
             }
             .safeAreaInset(edge: .bottom) {
                 Button {
-                    onCreate(useSample, template)
+                    onCreate(useSample ? StarterLibrary.starter(id: starterID) : nil, template)
                     dismiss()
                 } label: {
                     Text("Create resume")
@@ -60,9 +63,11 @@ struct NewResumeSheet: View {
             HStack(spacing: 12) {
                 option(title: "Blank", subtitle: "Start fresh", symbol: "doc", isSelected: !useSample, id: "add-empty-resume") {
                     useSample = false
+                    previewResume = SampleResume.make()
                 }
-                option(title: "Sample", subtitle: "See how it looks", symbol: "doc.text.fill", isSelected: useSample, id: "add-sample-resume") {
+                option(title: "Sample", subtitle: "Pick your kind of job", symbol: "doc.text.fill", isSelected: useSample, id: "add-sample-resume") {
                     useSample = true
+                    select(StarterLibrary.starter(id: starterID))
                 }
             }
             Button { showScan = true } label: {
@@ -81,6 +86,59 @@ struct NewResumeSheet: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("scan-resume")
         }
+    }
+
+    // MARK: Samples by profession
+
+    private var starterPicker: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Sample for").font(.headline)
+            Text("Every sample is fictional. Replace it with your own details.")
+                .font(.footnote).foregroundStyle(.secondary)
+
+            ForEach(StarterLibrary.categories, id: \.self) { category in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(category).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        ForEach(StarterLibrary.all.filter { $0.category == category }) { starter in
+                            starterCard(starter)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func starterCard(_ starter: ResumeStarter) -> some View {
+        let selected = starter.id == starterID
+        return Button { select(starter) } label: {
+            HStack(spacing: 10) {
+                IconBadge(symbol: starter.symbol)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(starter.profession).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    Text(starter.blurb).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(Color.appField, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(selected ? Color.appAccent : Color.clear, lineWidth: 2)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("starter-\(starter.id)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// Choosing a profession loads its sample into the previews and suggests the design that suits it.
+    private func select(_ starter: ResumeStarter?) {
+        guard let starter else { return }
+        starterID = starter.id
+        template = starter.template
+        previewResume = starter.build()
     }
 
     private func option(title: String, subtitle: String, symbol: String, isSelected: Bool, id: String, action: @escaping () -> Void) -> some View {

@@ -51,6 +51,19 @@ enum SampleResume {
             location: "Austin, TX"
         )
 
+        let earlier = ItemModel(
+            headline: "Pixel Harbor Studios",
+            subheadline: "iOS engineer",
+            startDate: Date(timeIntervalSince1970: 1396310400), // Apr 1, 2014
+            endDate: Date(timeIntervalSince1970: 1640995200),   // Jan 1, 2022
+            bullets: [
+                "Shipped 14 releases of a consumer photo app with more than 2 million downloads and a 4.7 App Store rating.",
+                "Moved the codebase from Objective-C to Swift module by module, cutting build times by 35%.",
+                "Mentored 6 junior engineers and ran the team's code review practice."
+            ],
+            location: "Austin, TX"
+        )
+
         let education = ItemModel(
             headline: "State University",
             subheadline: "B.S., Computer Science",
@@ -62,7 +75,7 @@ enum SampleResume {
         let sections = [
             SectionModel(kind: .summary, title: "Summary", items: [summary]),
             SectionModel(kind: .skills, title: "Skills", items: [mobile, backend, cicd, security]),
-            SectionModel(kind: .experience, title: "Experience", items: [experience]),
+            SectionModel(kind: .experience, title: "Experience", items: [experience, earlier]),
             SectionModel(kind: .education, title: "Education", items: [education])
         ]
 
@@ -70,16 +83,15 @@ enum SampleResume {
             fullName: "Jordan Rivera",
             headline: "Lead Mobile Engineer",
             email: "jordan.rivera@example.com",
-            phone: "+1-555-010-2048",
+            phone: "+1 (512) 555-0109",
             location: "Austin, TX",
             links: [
-                LinkItem(label: "LinkedIn", url: "https://linkedin.com/in/sample-candidate"),
-                LinkItem(label: "GitHub", url: "https://github.com/sample"),
-                LinkItem(label: "Website", url: "https://sample.dev")
+                LinkItem(label: "Portfolio", url: "https://portfolio.example.com"),
+                LinkItem(label: "GitHub", url: "https://github.example.com/jordan-rivera")
             ]
         )
 
-        let resume = Resume(title: "Sample resume", person: person, sections: sections,
+        let resume = Resume(title: "Software engineer sample", person: person, sections: sections,
                             theme: ThemeModel.default, layoutMode: .structured)
         resume.photoData = PhotoImport.placeholderPortrait()
         resume.renumber()

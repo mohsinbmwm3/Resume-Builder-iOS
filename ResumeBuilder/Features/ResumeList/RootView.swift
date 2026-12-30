@@ -91,8 +91,8 @@ struct RootView: View {
                 .sheet(isPresented: $showStorage) { StorageView() }
                 .modifier(SupportPresentations(support: $support, showTour: $showTour))
                 .sheet(isPresented: $showNewSheet) {
-                    NewResumeSheet(onCreate: { useSample, template in
-                        create(useSample: useSample, template: template)
+                    NewResumeSheet(onCreate: { starter, template in
+                        create(starter: starter, template: template)
                     }, onImport: { resume in
                         insert(resume)
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -165,8 +165,8 @@ struct RootView: View {
 
     // MARK: - Actions
 
-    private func create(useSample: Bool, template: ResumeTemplate) {
-        let resume = useSample ? SampleResume.make() : SampleResume.blank()
+    private func create(starter: ResumeStarter?, template: ResumeTemplate) {
+        let resume = starter?.build() ?? SampleResume.blank()
         resume.theme.template = template
         insert(resume)
         // Let the sheet finish dismissing before pushing the editor.
