@@ -1,0 +1,82 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Small AI proxy for Resume Builder. Holds the provider key and limits usage per device.
+
+Parameters:
+  UpstreamUrl:
+    Type: String
+    Default: https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+    Description: Any OpenAI-compatible chat completions endpoint.
+  UpstreamModel:
+    Type: String
+    Default: gemini-3.5-flash-lite
+  UpstreamKey:
+    Type: String
+    NoEcho: true
+    Description: Your provider API key (for example from aistudio.google.com/apikey).
+  TokenSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Long random string used to sign device tokens. Generate with `openssl rand -hex 32`.
+  PerDeviceDaily:
+    Type: Number
+    Default: 40
+  GlobalDaily:
+    Type: Number
+    Default: 1000
+    Description: Hard cap on AI calls per day across all users. Keep it under your provider's free quota.
+  RegisterPerIpDaily:
+    Type: Number
+    Default: 20
+
+Resources:
+  UsageTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  ProxyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs20.x
+      Architectures: [arm64]
+      Handler: index.handler
+      CodeUri: src/
+      Timeout: 30
+      MemorySize: 256
+      # Caps simultaneous runs, which also caps worst-case cost.
+      ReservedConcurrentExecutions: 5
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref UsageTable
+          UPSTREAM_URL: !Ref UpstreamUrl
+          UPSTREAM_MODEL: !Ref UpstreamModel
+          UPSTREAM_KEY: !Ref UpstreamKey
+          TOKEN_SECRET: !Ref TokenSecret
+          PER_DEVICE_DAILY: !Ref PerDeviceDaily
+          GLOBAL_DAILY: !Ref GlobalDaily
+          REGISTER_PER_IP_DAILY: !Ref RegisterPerIpDaily
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsageTable
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins: ["*"]
+          AllowMethods: [POST, GET]
+          AllowHeaders: [content-type, authorization]
+
+Outputs:
+  ProxyUrl:
+    Description: Paste this into the app's AI_PROXY_URL setting.
+    Value: !GetAtt ProxyFunctionUrl.FunctionUrl
