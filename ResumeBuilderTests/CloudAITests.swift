@@ -55,4 +55,43 @@ final class CloudAITests: XCTestCase {
             XCTAssertFalse(error.localizedDescription.isEmpty)
         }
     }
+
+    // MARK: Usage
+
+    func testServerUsageParsesProxyResponse() {
+        let json: [String: Any] = ["used": 30, "limit": 40, "remaining": 10, "resetsAt": "2026-12-31T00:00:00.000Z"]
+        let usage = ServerUsage(json: json)
+        XCTAssertEqual(usage?.used, 30)
+        XCTAssertEqual(usage?.remaining, 10)
+        XCTAssertTrue(usage?.isLow ?? false)
+        XCTAssertFalse(usage?.isExhausted ?? true)
+        XCTAssertNil(ServerUsage(json: ["used": 1]))
+        XCTAssertNil(ServerUsage(json: nil))
+    }
+
+    func testServerUsageStates() {
+        let reset = Date().addingTimeInterval(3600)
+        let fresh = ServerUsage(used: 0, limit: 40, resetsAt: reset)
+        XCTAssertFalse(fresh.isLow)
+        XCTAssertEqual(ServerUsage(used: 30, limit: 40, resetsAt: reset).remaining, 10)
+        XCTAssertTrue(ServerUsage(used: 30, limit: 40, resetsAt: reset).isLow)
+        XCTAssertTrue(ServerUsage(used: 40, limit: 40, resetsAt: reset).isExhausted)
+        XCTAssertEqual(ServerUsage(used: 50, limit: 40, resetsAt: reset).remaining, 0)
+    }
+
+    func testStaleServerUsageResetsToFullAllowance() {
+        AIUsage.recordServer(ServerUsage(used: 40, limit: 40, resetsAt: Date().addingTimeInterval(-60)))
+        XCTAssertEqual(AIUsage.server?.used, 0)
+        XCTAssertEqual(AIUsage.server?.limit, 40)
+    }
+
+    func testLocalCountersIncrease() {
+        let beforeDevice = AIUsage.todayOnDevice, beforeCloud = AIUsage.todayCloud, beforeAll = AIUsage.lifetime
+        AIUsage.recordUse(.onDevice)
+        AIUsage.recordUse(.cloud)
+        AIUsage.recordUse(.cloud)
+        XCTAssertEqual(AIUsage.todayOnDevice, beforeDevice + 1)
+        XCTAssertEqual(AIUsage.todayCloud, beforeCloud + 2)
+        XCTAssertEqual(AIUsage.lifetime, beforeAll + 3)
+    }
 }

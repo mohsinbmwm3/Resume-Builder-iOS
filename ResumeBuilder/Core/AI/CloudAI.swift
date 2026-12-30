@@ -166,13 +166,13 @@ enum HostedAI {
         return id
     }
 
-    private static func send(_ path: String, body: [String: Any], token: String?) async throws -> (Data, Int) {
+    private static func send(_ path: String, body: [String: Any]? = nil, token: String?) async throws -> (Data, Int) {
         guard let base = baseURL else { throw CloudAI.CloudError.noKey }
         var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: 40)
-        request.httpMethod = "POST"
+        request.httpMethod = body == nil ? "GET" : "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
@@ -206,16 +206,41 @@ enum HostedAI {
             (data, status) = try await send("v1/chat", body: body, token: token)
         }
 
+        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        // Every answer and every limit error carries the latest usage numbers.
+        if let usage = ServerUsage(json: json?["usage"] as? [String: Any]) { AIUsage.recordServer(usage) }
+
         switch status {
         case 200:
-            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let text = json["text"] as? String, !text.isEmpty { return text }
+            if let text = json?["text"] as? String, !text.isEmpty { return text }
             throw CloudAI.CloudError.empty
         case 429:
             let message = CloudAI.errorMessage(from: data)
-            throw CloudAI.CloudError.server(429, message.isEmpty ? "Limit reached. Try again later." : message)
+            throw CloudAI.CloudError.limit(message.isEmpty ? "Limit reached. Try again later." : message)
         default:
             throw CloudAI.CloudError.server(status, CloudAI.errorMessage(from: data))
+        }
+    }
+
+    /// Asks the server how much free AI is left today. Doesn't use any of it.
+    @discardableResult
+    static func refreshUsage() async -> ServerUsage? {
+        guard isConfigured else { return nil }
+        do {
+            var token = KeychainStore.read(tokenAccount)
+            if token == nil { token = try await register() }
+            var (data, status) = try await send("v1/usage", token: token)
+            if status == 401 {
+                token = try await register()
+                (data, status) = try await send("v1/usage", token: token)
+            }
+            guard status == 200,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let usage = ServerUsage(json: json["usage"] as? [String: Any]) else { return nil }
+            AIUsage.recordServer(usage)
+            return usage
+        } catch {
+            return nil
         }
     }
 }
@@ -228,6 +253,8 @@ enum CloudAI {
         case rateLimited
         case network(String)
         case server(Int, String)
+        /// A usage limit, with a message that is already written for the user.
+        case limit(String)
         case empty
 
         var errorDescription: String? {
@@ -236,6 +263,7 @@ enum CloudAI {
             case .badKey: return "The provider rejected your API key. Check it in AI settings."
             case .rateLimited: return "You've hit the free limit for now. Wait a minute and try again."
             case .network(let m): return "Couldn't reach the AI service. \(m)"
+            case .limit(let message): return message
             case .server(let code, let m): return "The AI service returned an error (\(code)). \(m)"
             case .empty: return "The AI service sent back an empty answer. Try again."
             }

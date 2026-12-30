@@ -9,6 +9,10 @@ struct AISettingsView: View {
     @State private var key = ""
     @State private var model = ""
     @State private var testState: TestState = .idle
+    @State private var serverUsage = AIUsage.server
+    @State private var onDeviceToday = AIUsage.todayOnDevice
+    @State private var cloudToday = AIUsage.todayCloud
+    @State private var lifetime = AIUsage.lifetime
 
     private enum TestState: Equatable {
         case idle, testing, ok, failed(String)
@@ -17,6 +21,8 @@ struct AISettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                usageSection
+
                 Section {
                     Picker("Mode", selection: $mode) {
                         ForEach(AIMode.allCases) { Text($0.title).tag($0) }
@@ -53,9 +59,100 @@ struct AISettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { Button("Done") { save(); dismiss() } }
             }
-            .onAppear(perform: load)
+            .onAppear {
+                load()
+                reloadUsage()
+            }
+            .task { await refreshServerUsage() }
             .onChange(of: provider) { _, _ in load() }
         }
+    }
+
+    // MARK: Usage
+
+    private var usesHostedAI: Bool { provider == .hosted && HostedAI.isConfigured && mode != .onDeviceOnly }
+
+    private var usageSection: some View {
+        Section {
+            if usesHostedAI {
+                hostedMeter
+            }
+            if OnDeviceAI.deviceAvailable && mode != .cloudOnly {
+                HStack {
+                    Label("On-device AI", systemImage: "iphone")
+                    Spacer()
+                    Text("No limit").foregroundStyle(.secondary)
+                }
+            }
+            LabeledContent("Used today on this phone", value: "\(onDeviceToday + cloudToday)")
+            LabeledContent("Used in total", value: "\(lifetime)")
+        } header: {
+            Text("Your AI use")
+        } footer: {
+            Text("Counts stay on this phone. The free cloud allowance is shared fairly: each phone gets a daily amount, and a request that gets no answer isn't counted.")
+        }
+    }
+
+    @ViewBuilder
+    private var hostedMeter: some View {
+        if let usage = serverUsage {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Free cloud AI today").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text("\(usage.remaining) of \(usage.limit) left")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(meterColor(usage))
+                }
+                ProgressView(value: Double(usage.limit - usage.remaining), total: Double(max(usage.limit, 1)))
+                    .tint(meterColor(usage))
+                Text(meterMessage(usage))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+        } else {
+            HStack {
+                Text("Free cloud AI today")
+                Spacer()
+                ProgressView()
+            }
+        }
+    }
+
+    private func meterColor(_ usage: ServerUsage) -> Color {
+        if usage.isExhausted { return .red }
+        if usage.isLow { return .orange }
+        return Color.appAccent
+    }
+
+    private func meterMessage(_ usage: ServerUsage) -> String {
+        let reset = usage.resetsAt.formatted(date: .omitted, time: .shortened)
+        if usage.isExhausted {
+            let fallback = OnDeviceAI.deviceAvailable
+                ? "On-device AI still works."
+                : "You can add your own free key below to keep going."
+            return "You've used today's free cloud AI. It refills at \(reset). \(fallback)"
+        }
+        if usage.isLow {
+            return "Running low: \(usage.remaining) left. It refills at \(reset)."
+        }
+        if usage.used == 0 {
+            return "Your full daily allowance is ready. It refills at \(reset)."
+        }
+        return "Refills at \(reset)."
+    }
+
+    private func reloadUsage() {
+        serverUsage = AIUsage.server
+        onDeviceToday = AIUsage.todayOnDevice
+        cloudToday = AIUsage.todayCloud
+        lifetime = AIUsage.lifetime
+    }
+
+    private func refreshServerUsage() async {
+        guard HostedAI.isConfigured else { return }
+        if let fresh = await HostedAI.refreshUsage() { serverUsage = fresh }
     }
 
     private var cloudSection: some View {
@@ -124,8 +221,10 @@ struct AISettingsView: View {
         do {
             _ = try await CloudAI.respond(instructions: "Reply with one word.", prompt: "Say OK.")
             testState = .ok
+            reloadUsage()
         } catch {
             testState = .failed(error.localizedDescription)
+            reloadUsage()
         }
     }
 }

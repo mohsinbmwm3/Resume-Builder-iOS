@@ -219,14 +219,18 @@ enum OnDeviceAI {
 
         if mode != .cloudOnly, deviceAvailable {
             do {
-                return try await deviceRespond(instructions: instructions, prompt: prompt)
+                let answer = try await deviceRespond(instructions: instructions, prompt: prompt)
+                AIUsage.recordUse(.onDevice)
+                return answer
             } catch {
                 guard cloudOK else { throw error }
                 // Fall through to the cloud model.
             }
         }
         if cloudOK {
-            return try await CloudAI.respond(instructions: instructions, prompt: prompt)
+            let answer = try await CloudAI.respond(instructions: instructions, prompt: prompt)
+            AIUsage.recordUse(.cloud)
+            return answer
         }
         if case .unavailable(let why) = status { throw AIError.unavailable(why) }
         throw AIError.failed("No AI backend is available.")
