@@ -124,22 +124,38 @@ struct IconBadge: View {
 // MARK: - Inputs
 
 /// Caption above a rounded text field.
-struct LabeledField: View {
+struct LabeledField<Accessory: View>: View {
     let title: String
     @Binding var text: String
     var axis: Axis = .horizontal
     /// Inline validation message; shown under the field in red when non-nil.
     var error: String? = nil
+    /// Small buttons drawn inside the field on the right, such as a mic. Keeps every field the same width.
+    let accessory: Accessory
+
+    init(title: String, text: Binding<String>, axis: Axis = .horizontal, error: String? = nil,
+         @ViewBuilder accessory: () -> Accessory) {
+        self.title = title
+        self._text = text
+        self.axis = axis
+        self.error = error
+        self.accessory = accessory()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
-            TextField(title, text: $text, axis: axis)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(Color.appField, in: RoundedRectangle(cornerRadius: AppTheme.fieldRadius, style: .continuous))
+            HStack(alignment: .center, spacing: 0) {
+                TextField(title, text: $text, axis: axis)
+                    .padding(.leading, 12)
+                    .padding(.vertical, 10)
+                    .padding(.trailing, Accessory.self == EmptyView.self ? 12 : 6)
+                accessory
+                    .padding(.trailing, 4)
+            }
+            .background(Color.appField, in: RoundedRectangle(cornerRadius: AppTheme.fieldRadius, style: .continuous))
                 .overlay {
                     if error != nil {
                         RoundedRectangle(cornerRadius: AppTheme.fieldRadius, style: .continuous)
@@ -153,6 +169,12 @@ struct LabeledField: View {
                     .accessibilityLabel("\(title) error: \(error)")
             }
         }
+    }
+}
+
+extension LabeledField where Accessory == EmptyView {
+    init(title: String, text: Binding<String>, axis: Axis = .horizontal, error: String? = nil) {
+        self.init(title: title, text: text, axis: axis, error: error, accessory: { EmptyView() })
     }
 }
 

@@ -92,7 +92,7 @@ struct RootView: View {
             } actions: {
                 Button("New resume") { showNewSheet = true }
                     .buttonStyle(.primary)
-                    .frame(maxWidth: 260)
+                    .frame(width: 240)
             }
             .accessibilityIdentifier("resume-empty-state")
         } else if filtered.isEmpty {

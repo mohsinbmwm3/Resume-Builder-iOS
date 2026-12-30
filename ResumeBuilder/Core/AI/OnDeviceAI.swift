@@ -15,12 +15,13 @@ enum OnDeviceAI {
 
     enum AIError: LocalizedError {
         case unavailable(String)
-        case failed
+        case failed(String)
 
         var errorDescription: String? {
             switch self {
             case .unavailable(let why): return why
-            case .failed: return "The on-device model couldn't finish that. Try rephrasing or try again."
+            case .failed(let detail):
+                return "The on-device model couldn't finish that. Try rephrasing or try again.\n\nDetails: \(detail)"
             }
         }
     }
@@ -129,6 +130,52 @@ enum OnDeviceAI {
         return clean(raw, singleLine: kind != .summary)
     }
 
+    // MARK: - Speech to resume text
+
+    /// Turns a spoken description into resume-ready text. Uses the on-device model when it's
+    /// available and falls back to rule-based clean-up otherwise. Always returns something usable
+    /// when the transcript isn't empty.
+    static func structure(speech transcript: String, target: SpeechTarget, context: String) async -> (lines: [String], usedAI: Bool) {
+        let fallback = SpeechCleanup.clean(transcript, target: target)
+        guard !fallback.isEmpty, isAvailable else { return (fallback, false) }
+
+        let task: String
+        switch target {
+        case .bullets:
+            task = """
+            Turn this spoken description into 1 to 4 resume bullet points. Each bullet is one sentence and starts with a strong past-tense verb. \
+            Use only facts that were said, and keep any numbers exactly as spoken. Do not use the word "I". Output one bullet per line with no bullet symbols.
+            Role: \(context)
+            Spoken: \(transcript)
+            """
+        case .summary:
+            task = """
+            Turn this spoken description into a professional resume summary of 2 to 3 sentences. Use only facts that were said. Do not use the word "I".
+            Spoken: \(transcript)
+            """
+        case .title:
+            task = """
+            Extract the job title from this spoken text and write it as a clean resume job title of at most 6 words, in title case. Output only the title.
+            Spoken: \(transcript)
+            """
+        }
+
+        do {
+            let raw = try await respond(instructions: baseRules, prompt: String(task.prefix(3500)))
+            let lines = raw.components(separatedBy: .newlines)
+                .map { clean($0, singleLine: true) }
+                .filter { !$0.isEmpty }
+            if lines.isEmpty { return (fallback, false) }
+            switch target {
+            case .bullets: return (Array(lines.prefix(4)), true)
+            case .summary: return ([lines.joined(separator: " ")], true)
+            case .title: return ([lines[0]], true)
+            }
+        } catch {
+            return (fallback, false)
+        }
+    }
+
     /// Strips quotes, bullets and labels the model sometimes adds.
     static func clean(_ raw: String, singleLine: Bool) -> String {
         var t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -153,12 +200,13 @@ enum OnDeviceAI {
                 let response = try await session.respond(to: prompt)
                 return response.content
             } catch {
-                throw AIError.failed
+                print("OnDeviceAI error: \(error)")
+                throw AIError.failed(String(describing: error))
             }
         }
         #endif
         if case .unavailable(let why) = status { throw AIError.unavailable(why) }
-        throw AIError.failed
+        throw AIError.failed("Foundation Models isn't available in this build.")
     }
 }
 

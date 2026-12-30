@@ -26,6 +26,10 @@
 	<string>Take a profile photo for your resume.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a profile photo for your resume.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Speak your experience instead of typing it.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turn what you say into text for your resume.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

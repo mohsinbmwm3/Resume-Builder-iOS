@@ -107,9 +107,13 @@ private struct ProfileCard: View {
     var body: some View {
         CardSection(title: "Profile", symbol: "person.crop.circle") {
             LabeledField(title: "Full name", text: $person.fullName)
-            HStack(alignment: .bottom, spacing: 4) {
-                LabeledField(title: "Headline", text: $person.headline)
-                AIWriteMenu(kind: .headline, text: $person.headline, context: aiContext)
+            LabeledField(title: "Headline", text: $person.headline) {
+                HStack(spacing: 0) {
+                    VoiceButton(target: .title, context: aiContext) { lines in
+                        if let first = lines.first { person.headline = first }
+                    }
+                    AIWriteMenu(kind: .headline, text: $person.headline, context: aiContext)
+                }
             }
             LabeledField(title: "Email", text: $person.email, error: ContactValidation.emailError(person.email))
                 .keyboardType(.emailAddress)
@@ -293,6 +297,11 @@ private struct SummaryEditor: View {
                 Text("Two to four sentences about your experience and goals. Leave a blank line to start a new paragraph.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                VoiceButton(target: .summary, context: aiContext) { lines in
+                    let spoken = lines.joined(separator: " ")
+                    let existing = text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                    text.wrappedValue = existing.isEmpty ? spoken : existing + "\n\n" + spoken
+                }
                 AIWriteMenu(kind: .summary, text: text, context: aiContext)
             }
 
@@ -366,7 +375,14 @@ private struct ItemCard: View {
             }
 
             LabeledField(title: kind.headlinePlaceholder, text: $item.headline)
-            LabeledField(title: kind.subheadlinePlaceholder, text: Binding($item.subheadline, default: ""))
+            LabeledField(title: kind.subheadlinePlaceholder, text: Binding($item.subheadline, default: "")) {
+                // In Experience, the second field is the job title.
+                if kind == .experience {
+                    VoiceButton(target: .title, context: { section.title }) { lines in
+                        if let first = lines.first { item.subheadline = first }
+                    }
+                }
+            }
 
             if kind.supportsLocation {
                 LabeledField(title: "Location", text: locationBinding)
@@ -442,37 +458,79 @@ private struct ItemCard: View {
                 .foregroundStyle(.secondary)
 
             ForEach(item.bullets.indices, id: \.self) { index in
-                HStack(alignment: .top, spacing: 8) {
-                    Text("•")
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 10)
-                    TextField("Detail point", text: bulletBinding(index), axis: .vertical)
-                        .lineLimit(1...6)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .background(Color.appField, in: RoundedRectangle(cornerRadius: AppTheme.fieldRadius, style: .continuous))
-                    if kind != .skills {
-                        AIWriteMenu(kind: .bullet, text: bulletBinding(index), context: roleContext)
-                    }
-                    Button {
-                        removeBullet(at: index)
-                    } label: {
-                        Image(systemName: "minus.circle.fill")
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 8)
-                    }
-                    .accessibilityLabel("Remove detail point")
-                }
+                bulletRow(index)
             }
 
-            Button {
-                item.bullets.append("")
-            } label: {
-                Label("Add \(kind == .skills ? "skill line" : "detail")", systemImage: "plus.circle")
-                    .font(.subheadline)
+            HStack {
+                Button {
+                    item.bullets.append("")
+                } label: {
+                    Label("Add \(kind == .skills ? "skill line" : "detail")", systemImage: "plus.circle")
+                        .font(.subheadline)
+                }
+                .buttonStyle(.borderless)
+                .tint(Color.appAccent)
+
+                Spacer()
+
+                if kind != .skills {
+                    VoiceButton(target: .bullets, style: .labeled("Speak"), context: roleContext) { lines in
+                        // Replace a single empty placeholder bullet instead of leaving it behind.
+                        if item.bullets.count == 1, item.bullets[0].trimmingCharacters(in: .whitespaces).isEmpty {
+                            item.bullets = lines
+                        } else {
+                            item.bullets.append(contentsOf: lines)
+                        }
+                    }
+                }
             }
-            .buttonStyle(.borderless)
-            .tint(Color.appAccent)
+        }
+    }
+
+    /// One bullet: a full-width text field, with its tools on a slim row underneath.
+    private func bulletRow(_ index: Int) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            HStack(alignment: .top, spacing: 8) {
+                Text("•")
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 10)
+                TextField("Detail point", text: bulletBinding(index), axis: .vertical)
+                    .lineLimit(1...8)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(Color.appField, in: RoundedRectangle(cornerRadius: AppTheme.fieldRadius, style: .continuous))
+            }
+
+            HStack(spacing: 2) {
+                if kind != .skills {
+                    VoiceButton(target: .bullets, context: roleContext) { lines in
+                        applySpoken(lines, at: index)
+                    }
+                    AIWriteMenu(kind: .bullet, text: bulletBinding(index), context: roleContext)
+                }
+                Button {
+                    removeBullet(at: index)
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Remove detail point")
+            }
+        }
+    }
+
+    /// Spoken text fills an empty bullet. If the bullet already has text, it is kept and the
+    /// spoken lines are added right after it.
+    private func applySpoken(_ lines: [String], at index: Int) {
+        guard !lines.isEmpty, index < item.bullets.count else { return }
+        if item.bullets[index].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            item.bullets[index] = lines[0]
+            item.bullets.insert(contentsOf: lines.dropFirst(), at: index + 1)
+        } else {
+            item.bullets.insert(contentsOf: lines, at: index + 1)
         }
     }
 

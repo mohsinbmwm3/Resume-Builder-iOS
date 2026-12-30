@@ -19,6 +19,7 @@ A modern iOS resume builder application built with SwiftUI and SwiftData, suppor
 - ✅ **ATS check**: Paste a job description to see matched and missing keywords plus resume checks. Runs on-device
 - 📷 **Scan a printed resume**: Camera or photos in, editable resume out. Text recognition runs on-device
 - ✨ **On-device AI**: Writing help on bullets, summary and headline, plus an assistant that changes template, color, layout and fields. Needs iOS 26 and Apple Intelligence; everything else works without it
+- 🎙️ **Voice input**: Speak a job title, summary or what you did in a role. Speech is recognized on-device where supported, then turned into clean bullet points (with the on-device model when available, plain clean-up otherwise)
 - ↕️ **Drag to reorder**: Reorder sections and entries from the Content tab
 - 📄 **PDF Export**: Text-based, ATS-readable PDF with real pagination, clickable links, and page footers
 - 💾 **SwiftData Persistence**: All resumes are automatically saved using SwiftData

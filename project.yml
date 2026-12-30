@@ -8,6 +8,7 @@ options:
 
 packages: {}
 
+
 targets:
   ResumeBuilder:
     type: application
@@ -27,6 +28,8 @@ targets:
         CFBundleDisplayName: Resume Builder
         NSCameraUsageDescription: Take a profile photo for your resume.
         NSPhotoLibraryUsageDescription: Choose a profile photo for your resume.
+        NSMicrophoneUsageDescription: Speak your experience instead of typing it.
+        NSSpeechRecognitionUsageDescription: Turn what you say into text for your resume.
         LSRequiresIPhoneOS: true
         UIApplicationSupportsIndirectInputEvents: true
         UIApplicationSceneManifest:
@@ -80,8 +83,8 @@ schemes:
     build:
       targets:
         ResumeBuilder: all
-        ResumeBuilder-UITests: test
-        ResumeBuilderTests: test
+        ResumeBuilder-UITests: [test]
+        ResumeBuilderTests: [test]
     test:
       gatherCoverageData: true
       targets:
