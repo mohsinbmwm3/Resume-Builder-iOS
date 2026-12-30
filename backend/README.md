@@ -1,6 +1,6 @@
-# Resume Builder AI proxy
+# Resume Builder backend
 
-A small AWS Lambda that lets the app use a free AI model without shipping any API key. It holds your provider key, gives each device an anonymous signed token, and limits usage.
+One AWS Lambda that serves the app: free AI with provider failover, Apple and Google sign-in, document sync and usage limits. It holds the provider keys so the app never ships one. Routes and bodies are in [docs/API.md](docs/API.md).
 
 ```
 iPhone  --POST /v1/register-->  Lambda  (returns a signed token)
@@ -26,7 +26,7 @@ You need the AWS CLI (logged in to your personal account) and the AWS SAM CLI.
 
 ```bash
 cd backend
-npm test                       # 9 tests, no AWS needed
+npm test                       # 45 tests, no AWS needed
 sam build
 sam deploy --guided \
   --parameter-overrides \
@@ -82,3 +82,45 @@ Change `<NAME>_MODEL` (or `PROVIDER_ORDER`) in the Lambda environment variables.
 - Provider keys are Lambda environment variables, visible to anyone with access to your AWS account. Move them to SSM Parameter Store if you add collaborators.
 - Free provider tiers can use prompts to improve models. Say so in your privacy policy.
 - Set an AWS Budget alert (for example 5 USD) as a safety net.
+
+## Console-only upgrade (no CLI)
+
+For a Lambda you set up by hand in the AWS console.
+
+1. **Build the zip.** From `backend/src`: `zip -qj ../dist/lambda.zip index.mjs handler.mjs core.mjs auth.mjs sync.mjs tasks.mjs`.
+2. **Create the data table.** DynamoDB > Create table. Name `resume-builder-data`. Partition key `pk` (String), sort key `sk` (String). Default settings.
+   - After it's created: Additional settings > Time to live > turn on, attribute `expiresAt`.
+   - Indexes tab > Create index. Partition key `gsi1pk` (String), sort key `gsi1sk` (Number), name `byRev`, projection All.
+   - Backups tab > turn on point-in-time recovery.
+3. **IAM.** Open the Lambda's role > the `usage-table-access` policy > edit JSON. Add a second statement for the new table and its index:
+
+   ```json
+   {
+     "Effect": "Allow",
+     "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:Query"],
+     "Resource": [
+       "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/resume-builder-data",
+       "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/resume-builder-data/index/byRev"
+     ]
+   }
+   ```
+
+4. **Upload the zip.** Lambda > Code > Upload from > .zip file.
+5. **Add environment variables** (Configuration > Environment variables):
+
+   | Name | Value |
+   | --- | --- |
+   | `DATA_TABLE` | `resume-builder-data` |
+   | `APPLE_AUDIENCES` | the app's bundle id (comma separate several) |
+   | `GOOGLE_AUDIENCES` | Google OAuth client ids (iOS, and later Android) |
+   | `PER_USER_DAILY` | optional, default 150 |
+
+6. **CORS.** Configuration > Function URL > Edit > allow methods `GET`, `POST`, `DELETE`.
+7. **Check.** `GET /health` returns `{"ok":true}`. `GET /v1/ai/tasks` lists the tasks. `POST /v1/auth/apple` with a bad token returns 401, not 503. A 503 means `DATA_TABLE` isn't set.
+
+Sign-in stays off until `APPLE_AUDIENCES` or `GOOGLE_AUDIENCES` is set. Nothing here is committed to the repo.
+
+### Where to get the client ids
+
+- **Apple:** the bundle id of the app, with the Sign in with Apple capability turned on in your developer account.
+- **Google:** Google Cloud console > APIs & Services > Credentials > Create OAuth client ID > iOS (bundle id). Create an Android one later. Use each client id as an audience.

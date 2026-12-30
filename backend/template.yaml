@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: Small AI proxy for Resume Builder. Holds the provider key and limits usage per device.
+Description: Resume Builder backend. AI proxy with failover, Apple and Google sign-in, document sync and usage limits.
 
 Parameters:
   GeminiApiKey:
@@ -42,6 +42,18 @@ Parameters:
   RegisterPerIpDaily:
     Type: Number
     Default: 20
+  PerUserDaily:
+    Type: Number
+    Default: 150
+    Description: Daily AI calls for a signed in user. Anonymous devices use PerDeviceDaily.
+  AppleAudiences:
+    Type: String
+    Default: ""
+    Description: Comma separated Apple client ids the app signs in with (the app's bundle id). Empty turns Apple sign-in off.
+  GoogleAudiences:
+    Type: String
+    Default: ""
+    Description: Comma separated Google OAuth client ids (iOS and Android). Empty turns Google sign-in off.
 
 Resources:
   UsageTable:
@@ -58,10 +70,35 @@ Resources:
         AttributeName: expiresAt
         Enabled: true
 
+  # Accounts, refresh tokens and synced documents.
+  DataTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: gsi1pk, AttributeType: S }
+        - { AttributeName: gsi1sk, AttributeType: N }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: byRev
+          KeySchema:
+            - { AttributeName: gsi1pk, KeyType: HASH }
+            - { AttributeName: gsi1sk, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
   ProxyFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: nodejs20.x
+      Runtime: nodejs22.x
       Architectures: [arm64]
       Handler: index.handler
       CodeUri: src/
@@ -72,6 +109,7 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref UsageTable
+          DATA_TABLE: !Ref DataTable
           GEMINI_API_KEY: !Ref GeminiApiKey
           GROQ_API_KEY: !Ref GroqApiKey
           OPENROUTER_API_KEY: !Ref OpenRouterApiKey
@@ -81,14 +119,19 @@ Resources:
           PER_DEVICE_DAILY: !Ref PerDeviceDaily
           GLOBAL_DAILY: !Ref GlobalDaily
           REGISTER_PER_IP_DAILY: !Ref RegisterPerIpDaily
+          PER_USER_DAILY: !Ref PerUserDaily
+          APPLE_AUDIENCES: !Ref AppleAudiences
+          GOOGLE_AUDIENCES: !Ref GoogleAudiences
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref UsageTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DataTable
       FunctionUrlConfig:
         AuthType: NONE
         Cors:
           AllowOrigins: ["*"]
-          AllowMethods: [POST, GET]
+          AllowMethods: [POST, GET, DELETE]
           AllowHeaders: [content-type, authorization]
 
 Outputs:
