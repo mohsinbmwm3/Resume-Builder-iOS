@@ -3,6 +3,7 @@ import SwiftUI
 /// What you see after signing in.
 struct AccountView: View {
     @ObservedObject private var account = AccountStore.shared
+    @ObservedObject private var sync = SyncEngine.shared
     @Environment(\.dismiss) private var dismiss
     @State private var confirmDelete = false
 
@@ -28,6 +29,28 @@ struct AccountView: View {
                         }
                     }
                     .padding(.vertical, 4)
+                }
+
+                Section {
+                    HStack {
+                        Label(syncTitle, systemImage: syncSymbol)
+                            .foregroundStyle(syncColor)
+                        Spacer()
+                        if sync.status == .syncing { ProgressView() }
+                    }
+                    if let last = sync.lastSync {
+                        HStack {
+                            Text("Last synced")
+                            Spacer()
+                            Text(last, style: .relative).foregroundStyle(.secondary) + Text(" ago").foregroundStyle(.secondary)
+                        }
+                    }
+                    Button("Sync now") { Task { await sync.syncNow() } }
+                        .disabled(sync.status == .syncing)
+                } header: {
+                    Text("Sync")
+                } footer: {
+                    Text(sync.note ?? "Resumes, your career profile, cover letters and applications sync to your other devices.")
                 }
 
                 if let usage = account.usage {
@@ -81,6 +104,27 @@ struct AccountView: View {
             Text("This permanently removes your account and everything we store for it on our server. Resumes and your career profile on this device are not deleted. This can't be undone.")
         }
         .disabled(account.isWorking)
+    }
+}
+
+private extension AccountView {
+    var syncTitle: String {
+        switch sync.status {
+        case .idle: return sync.lastSync == nil ? "Not synced yet" : "Up to date"
+        case .syncing: return "Syncing…"
+        case .failed(let message): return message
+        }
+    }
+    var syncSymbol: String {
+        switch sync.status {
+        case .idle: return sync.lastSync == nil ? "icloud" : "checkmark.icloud"
+        case .syncing: return "arrow.triangle.2.circlepath.icloud"
+        case .failed: return "exclamationmark.icloud"
+        }
+    }
+    var syncColor: Color {
+        if case .failed = sync.status { return .red }
+        return .primary
     }
 }
 

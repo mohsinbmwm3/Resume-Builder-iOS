@@ -86,6 +86,7 @@ final class AccountStore: ObservableObject {
         do {
             let (data, status) = try await authorized("DELETE", "v1/account")
             guard status == 200 else { throw AccountError.message(Self.serverMessage(data, status)) }
+            if let id = user?.id { SyncEngine.shared.forget(userID: id) }
             clearLocal()
             return true
         } catch {
@@ -199,7 +200,9 @@ final class AccountStore: ObservableObject {
 
     private func send(_ method: String, _ path: String, body: [String: Any]? = nil, token: String?) async throws -> (Data, Int) {
         guard let base = HostedAI.baseURL else { throw AccountError.message("The server address isn't set in this build.") }
-        var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: 30)
+        // A path may carry a query string ("v1/sync/pull?cursor=1"), so build the URL rather than append to it.
+        guard let url = URL(string: path, relativeTo: base)?.absoluteURL else { throw AccountError.message("Bad address.") }
+        var request = URLRequest(url: url, timeoutInterval: 30)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
