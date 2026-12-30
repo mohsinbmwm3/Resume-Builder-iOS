@@ -97,3 +97,7 @@ backend/samconfig.toml
 backend/.aws-sam/
 backend/node_modules/
 backend/dist/
+
+# Google OAuth client files (hold your client ID)
+client_*.plist
+GoogleService-Info.plist
