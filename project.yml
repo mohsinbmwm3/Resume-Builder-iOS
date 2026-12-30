@@ -22,6 +22,7 @@ targets:
       SWIFT_VERSION: "5.9"
       IPHONEOS_DEPLOYMENT_TARGET: "17.0"
       TARGETED_DEVICE_FAMILY: "1,2" # iPhone and iPad
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       # Address of your deployed AI proxy (see backend/README.md). Leave empty to hide hosted AI.
       AI_PROXY_URL: ""
       # Shown in the feedback screen and used for the "Rate on the App Store" link. Fill in when you have them.
@@ -41,6 +42,8 @@ targets:
         FeedbackEmail: $(FEEDBACK_EMAIL)
         AppStoreID: $(APP_STORE_ID)
         GoogleClientID: $(GOOGLE_CLIENT_ID)
+        # Only standard HTTPS and system frameworks are used, so no export compliance questions on upload.
+        ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         UIApplicationSupportsIndirectInputEvents: true
         UIApplicationSceneManifest:
