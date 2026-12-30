@@ -4,6 +4,8 @@
 <dict>
 	<key>AIProxyURL</key>
 	<string>$(AI_PROXY_URL)</string>
+	<key>AppStoreID</key>
+	<string>$(APP_STORE_ID)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -22,6 +24,8 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>FeedbackEmail</key>
+	<string>$(FEEDBACK_EMAIL)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>

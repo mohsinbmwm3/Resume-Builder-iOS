@@ -24,6 +24,9 @@ targets:
       TARGETED_DEVICE_FAMILY: "1,2" # iPhone and iPad
       # Address of your deployed AI proxy (see backend/README.md). Leave empty to hide hosted AI.
       AI_PROXY_URL: ""
+      # Shown in the feedback screen and used for the "Rate on the App Store" link. Fill in when you have them.
+      FEEDBACK_EMAIL: ""
+      APP_STORE_ID: ""
     info:
       path: ResumeBuilder/Resources/Info.plist
       properties:
@@ -33,6 +36,8 @@ targets:
         NSMicrophoneUsageDescription: Speak your experience instead of typing it.
         NSSpeechRecognitionUsageDescription: Turn what you say into text for your resume.
         AIProxyURL: $(AI_PROXY_URL)
+        FeedbackEmail: $(FEEDBACK_EMAIL)
+        AppStoreID: $(APP_STORE_ID)
         LSRequiresIPhoneOS: true
         UIApplicationSupportsIndirectInputEvents: true
         UIApplicationSceneManifest:
