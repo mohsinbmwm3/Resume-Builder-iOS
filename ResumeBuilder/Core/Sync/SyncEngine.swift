@@ -54,6 +54,8 @@ final class SyncEngine: ObservableObject {
 
     private var context: ModelContext?
     private let account = AccountStore.shared
+    private var observer: NSObjectProtocol?
+    private var statusTask: Task<Void, Never>?
 
     private init() {}
 
@@ -62,6 +64,20 @@ final class SyncEngine: ObservableObject {
         guard self.context == nil else { return }
         self.context = context
         refreshStatus()
+        // Only the "waiting to sync" count follows your edits. Nothing is sent until you sync.
+        observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.scheduleStatusRefresh() }
+        }
+    }
+
+    private func scheduleStatusRefresh() {
+        guard account.isSignedIn, status != .syncing else { return }
+        statusTask?.cancel()
+        statusTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.refreshStatus()
+        }
     }
 
     /// Reads what is saved about the signed in account: last sync time and the number of waiting changes.

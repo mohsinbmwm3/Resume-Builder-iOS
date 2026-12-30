@@ -44,6 +44,7 @@ struct RootView: View {
                         }
                         .accessibilityLabel("Appearance")
                     }
+                    SyncToolbar(placement: .topBarLeading)
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button { exportBackup(resumes, name: "Resume Builder backup") } label: {

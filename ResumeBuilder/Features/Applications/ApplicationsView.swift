@@ -21,6 +21,7 @@ struct ApplicationsView: View {
                 .background(Color.appBackground.ignoresSafeArea())
                 .navigationTitle("Applications")
                 .toolbar {
+                    SyncToolbar(placement: .topBarLeading)
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(action: add) { Image(systemName: "plus") }
                             .accessibilityLabel("Add application")

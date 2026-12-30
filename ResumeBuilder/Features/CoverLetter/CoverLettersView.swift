@@ -16,6 +16,7 @@ struct CoverLettersView: View {
                 .background(Color.appBackground.ignoresSafeArea())
                 .navigationTitle("Cover letters")
                 .toolbar {
+                    SyncToolbar(placement: .topBarLeading)
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { showNew = true } label: { Image(systemName: "plus") }
                             .accessibilityLabel("New cover letter")

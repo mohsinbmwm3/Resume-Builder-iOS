@@ -33,6 +33,7 @@ struct CareerView: View {
             .navigationTitle("Career")
             .navigationDestination(for: CareerItem.self) { CareerItemEditor(item: $0) }
             .toolbar {
+                SyncToolbar(placement: .topBarLeading)
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         importMenu

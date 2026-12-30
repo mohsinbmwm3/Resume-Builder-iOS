@@ -31,6 +31,17 @@ struct AccountView: View {
                     .padding(.vertical, 4)
                 }
 
+                if sync.lastSync == nil {
+                    Section {
+                        Label {
+                            Text("Your data isn't backed up yet. Tap Sync now to back it up and bring in anything from your other devices.")
+                        } icon: {
+                            Image(systemName: "info.circle.fill").foregroundStyle(Color.appAccent)
+                        }
+                        .font(.subheadline)
+                    }
+                }
+
                 Section {
                     HStack {
                         Label(syncTitle, systemImage: syncSymbol)
