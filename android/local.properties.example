@@ -1,0 +1,15 @@
+# Copy to local.properties (git-ignored) and fill in. Never commit real values.
+# sdk.dir=/Users/you/Library/Android/sdk
+
+# Application id for your build. Defaults to com.resumebuilder.app when blank.
+APP_ID=
+# Backend base URL, no trailing slash. Leave blank to run without the hosted AI and sync.
+AI_PROXY_URL=
+# Google OAuth *Web* client id (used as the server client id for Credential Manager).
+GOOGLE_WEB_CLIENT_ID=
+
+# Release signing (optional)
+STORE_FILE=
+STORE_PASSWORD=
+KEY_ALIAS=
+KEY_PASSWORD=
