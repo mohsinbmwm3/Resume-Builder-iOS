@@ -86,9 +86,9 @@ fun SignInScreen(container: AppContainer, onClose: () -> Unit) {
         Aurora(Modifier.fillMaxSize())
         IconButton(onClose, Modifier.align(Alignment.TopEnd).padding(8.dp)) { Icon(Icons.Default.Close, "Close", tint = Color.White) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Your career, on every device", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text("Sign in to keep your profile and resumes safe, and get more free AI every day.", Modifier.padding(top = 12.dp), color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
-            Text("Signing in is optional. Without an account, everything stays on this device.", Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text("Your career, on every device", color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text("Sign in to keep your profile and resumes safe, and get more free AI every day.", Modifier.padding(top = 12.dp), color = Color.White.copy(alpha = 0.85f), lineHeight = 22.sp, textAlign = TextAlign.Center)
+            Text("Signing in is optional. Without an account, everything stays on this device.", Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
 
             Column(Modifier.padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (account.canSignIn) {
@@ -104,7 +104,7 @@ fun SignInScreen(container: AppContainer, onClose: () -> Unit) {
                         }
                     }
                 } else {
-                    Text("Sign-in isn't set up in this build yet.", color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
+                    Text("Sign-in isn't set up in this build yet.", color = Color.White.copy(alpha = 0.85f), lineHeight = 22.sp, textAlign = TextAlign.Center)
                 }
                 error?.let { Text(it, color = Color(0xFFFFB4AB), textAlign = TextAlign.Center) }
                 TextButton(onClose) { Text("Maybe later", color = Color.White) }
