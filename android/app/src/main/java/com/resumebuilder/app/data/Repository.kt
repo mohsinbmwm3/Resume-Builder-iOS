@@ -6,7 +6,7 @@ import java.time.Instant
 import java.util.UUID
 
 /** Typed access to the document table. Every write bumps nothing by itself: callers set `updatedAt`. */
-class Repository(private val dao: DocDao) {
+class Repository(private val dao: DocStore) {
 
     // MARK: Resumes (photo lives in its own column)
 

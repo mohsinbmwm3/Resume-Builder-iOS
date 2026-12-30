@@ -2,6 +2,7 @@ package com.resumebuilder.app
 
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import com.resumebuilder.app.data.AppDatabase
@@ -19,8 +20,11 @@ class AppContainer(val context: Context) {
 
     val prefs = Prefs(context)
     val database = AppDatabase.open(context)
-    val repo = Repository(database.docs())
+    val docStore = com.resumebuilder.app.data.DocStore(database.docs(), com.resumebuilder.app.data.DocCrypto())
+    val repo = Repository(docStore)
     val secure = SecureStore(context)
+
+    init { appScope.launch { runCatching { docStore.upgradePlainRows() } } }
 
     /** Signed-in users get a larger daily AI allowance, so AI calls use the account token when there is one. */
     val ai: AiClient = AiClient(prefs, secure) { account.accessToken() }
