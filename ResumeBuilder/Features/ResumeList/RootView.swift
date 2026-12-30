@@ -14,6 +14,9 @@ struct RootView: View {
     @State private var deleting: Resume?
     @State private var showImporter = false
     @State private var showAISettings = false
+    @State private var showStorage = false
+    @State private var support: SupportSheet?
+    @State private var showTour = false
     @State private var backupURL: URL?
     @State private var backupMessage: String?
 
@@ -53,6 +56,19 @@ struct RootView: View {
                             Button { showAISettings = true } label: {
                                 Label("AI settings", systemImage: "sparkles")
                             }
+                            Button { showStorage = true } label: {
+                                Label("Storage", systemImage: "internaldrive")
+                            }
+                            Divider()
+                            Button { showTour = true } label: {
+                                Label("Welcome tour", systemImage: "hand.wave")
+                            }
+                            Button { support = .feedback } label: {
+                                Label("Send feedback", systemImage: "bubble.left.and.text.bubble.right")
+                            }
+                            Button { support = .rate } label: {
+                                Label("Rate Resume Builder", systemImage: "star")
+                            }
                         } label: {
                             Image(systemName: "ellipsis")
                         }
@@ -72,6 +88,8 @@ struct RootView: View {
                 .modifier(BackupPresentations(showImporter: $showImporter, shareURL: $backupURL,
                                               message: $backupMessage, onImport: importBackup))
                 .sheet(isPresented: $showAISettings) { AISettingsView() }
+                .sheet(isPresented: $showStorage) { StorageView() }
+                .modifier(SupportPresentations(support: $support, showTour: $showTour))
                 .sheet(isPresented: $showNewSheet) {
                     NewResumeSheet(onCreate: { useSample, template in
                         create(useSample: useSample, template: template)

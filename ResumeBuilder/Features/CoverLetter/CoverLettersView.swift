@@ -332,14 +332,12 @@ struct CoverLetterEditorView: View {
 
     private func export() {
         let data = CoverLetterPDF.makeData(letter)
-        let illegal = CharacterSet(charactersIn: "/\\:?%*|\"<>")
-        let base = "Cover letter - " + letter.displayTitle
-        let name = base.components(separatedBy: illegal).joined().trimmingCharacters(in: .whitespaces)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).pdf")
+        let url = ExportFiles.url(name: "Cover letter - " + letter.displayTitle, ext: "pdf", fallback: "Cover letter")
         do {
             try data.write(to: url)
             shareURL = url
             showShare = true
+            ReviewPrompter.recordHappyMoment()
         } catch {
             // Writing to the temp folder failing is rare; the preview tab still works.
         }

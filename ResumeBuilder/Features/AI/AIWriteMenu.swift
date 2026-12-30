@@ -40,6 +40,7 @@ struct AIWriteMenu: View {
         .sheet(item: $job) { job in
             AISuggestionSheet(job: job, kind: kind) { newText in
                 text = newText
+                ReviewPrompter.recordHappyMoment()
             }
         }
         .sheet(isPresented: $showSettings) { AISettingsView() }

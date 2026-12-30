@@ -10,6 +10,12 @@ struct ResumeBuilderApp: App {
     private let storeFailed: Bool
 
     init() {
+        ExportFiles.purgeOld()
+        ReviewPrompter.registerLaunch()
+        // UI tests start past the first-run tour.
+        if CommandLine.arguments.contains("UI-TESTING") {
+            UserDefaults.standard.set(true, forKey: "onboarding.completed")
+        }
         let schema = Schema([Resume.self, SectionModel.self, ItemModel.self, ThemeModel.self,
                              CoverLetter.self, JobApplication.self])
         do {

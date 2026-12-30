@@ -190,13 +190,11 @@ struct ModeSwitcherView: View {
     private func exportPDF() {
         do {
             let data = try PDFExport.makePDF(resume: resume)
-            let illegal = CharacterSet(charactersIn: "/\\:?%*|\"<>")
-            let cleaned = resume.title.components(separatedBy: illegal).joined().trimmingCharacters(in: .whitespaces)
-            let fileName = cleaned.isEmpty ? "Resume" : cleaned
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(fileName).pdf")
+            let url = ExportFiles.url(name: resume.title, ext: "pdf")
             try data.write(to: url)
             pdfURL = url
             showShare = true
+            ReviewPrompter.recordHappyMoment()
         } catch {
             showExportError = true
         }
