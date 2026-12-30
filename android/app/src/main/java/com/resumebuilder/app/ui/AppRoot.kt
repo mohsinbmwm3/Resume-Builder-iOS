@@ -27,6 +27,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.resumebuilder.app.AppContainer
 import com.resumebuilder.app.ui.ai.AiSettingsScreen
+import com.resumebuilder.app.ui.ats.AtsCheckScreen
+import com.resumebuilder.app.ui.scan.ScanScreen
+import com.resumebuilder.app.ui.apps.LocalJobCheck
+import com.resumebuilder.app.ui.resumes.LocalScanScreen
 import com.resumebuilder.app.ui.ai.JournalScreen
 import com.resumebuilder.app.ui.ai.aiEditorAddOns
 import com.resumebuilder.app.ui.ai.aiLetterDrafter
@@ -84,7 +88,10 @@ private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAi
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalScanScreen provides { onResume, onClose -> ScanScreen(onResume, onClose) },
+            LocalJobCheck provides { resume, jd, onClose -> AtsCheckScreen(resume, jd, onClose) }
+        ) { Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
                 MainTab.Resumes -> ResumeListScreen(container, onOpenResume, extraMenu = listOf("AI settings" to onOpenAiSettings))
                 MainTab.Career -> CareerScreen(container, CareerExtras(
@@ -93,6 +100,6 @@ private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAi
                 MainTab.CoverLetters -> androidx.compose.runtime.CompositionLocalProvider(LocalLetterDrafter provides aiLetterDrafter(container)) { CoverLettersScreen(container) }
                 MainTab.Applications -> ApplicationsScreen(container)
             }
-        }
+        } }
     }
 }

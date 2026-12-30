@@ -74,6 +74,7 @@ fun EditorScreen(container: AppContainer, id: UUID, onBack: () -> Unit) {
     var showRename by remember { mutableStateOf(false) }
     var showReorder by remember { mutableStateOf(false) }
     var exportError by remember { mutableStateOf(false) }
+    var showAts by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -98,6 +99,7 @@ fun EditorScreen(container: AppContainer, id: UUID, onBack: () -> Unit) {
                 IconButton(::exportPdf) { Icon(Icons.Default.Share, "Export PDF") }
                 OverflowMenu(buildList {
                     add("Rename" to { showRename = true })
+                    add("ATS check" to { showAts = true })
                     addAll(extras.menu(r))
                     add(null)
                     add(if (r.isFreeform) "Switch to structured layout" to { vm.update { it.copy(layoutMode = "structured") } }
@@ -150,6 +152,7 @@ fun EditorScreen(container: AppContainer, id: UUID, onBack: () -> Unit) {
     }
 
     extras.dialogs(r, update)
+    if (showAts) com.resumebuilder.app.ui.ats.AtsCheckScreen(r) { showAts = false }
 
     if (showReorder) ReorderDialog(r, update) { showReorder = false }
     if (showRename) {
