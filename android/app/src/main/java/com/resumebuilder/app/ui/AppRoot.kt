@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -109,7 +110,7 @@ private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAi
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                 MainTab.entries.forEach { t ->
                     NavigationBarItem(tab == t, { tab = t }, { Icon(t.icon, null) }, label = { Text(t.label) })
                 }
@@ -119,7 +120,7 @@ private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAi
         androidx.compose.runtime.CompositionLocalProvider(
             LocalScanScreen provides { onResume, onClose -> ScanScreen(onResume, onClose) },
             LocalJobCheck provides { resume, jd, onClose -> AtsCheckScreen(resume, jd, onClose) }
-        ) { Box(Modifier.fillMaxSize().padding(padding)) {
+        ) { Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
             when (tab) {
                 MainTab.Resumes -> ResumeListScreen(container, onOpenResume, extraMenu = listOf("Account" to onOpenAccount, "AI settings" to onOpenAiSettings, "Settings" to onOpenSettings), trailing = sync)
                 MainTab.Career -> CareerScreen(container, CareerExtras(

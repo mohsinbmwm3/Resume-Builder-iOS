@@ -116,7 +116,7 @@ fun ResumeListScreen(container: AppContainer, onOpen: (UUID) -> Unit, extraMenu:
                     TextButton({ searching = false; search = "" }) { Text("Cancel") }
                 }
             } else {
-                ScreenBar("Resumes") {
+                ScreenBar("Resumes", large = true) {
                     trailing()
                     IconButton({ searching = true }) { Icon(Icons.Default.Search, "Search resumes") }
                     com.resumebuilder.app.ui.components.OverflowMenu(buildList {

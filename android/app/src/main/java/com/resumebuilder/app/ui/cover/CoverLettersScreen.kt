@@ -98,7 +98,7 @@ fun CoverLettersScreen(container: AppContainer, trailing: @Composable () -> Unit
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { ScreenBar("Cover letters") { trailing() } },
+        topBar = { ScreenBar("Cover letters", large = true) { trailing() } },
         floatingActionButton = { FloatingActionButton({ showNew = true }) { Icon(Icons.Default.Add, "New cover letter") } }
     ) { padding ->
         if (letters.isEmpty()) {

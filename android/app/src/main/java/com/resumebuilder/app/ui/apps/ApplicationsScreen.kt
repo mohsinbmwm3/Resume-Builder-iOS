@@ -99,7 +99,7 @@ fun ApplicationsScreen(container: AppContainer, trailing: @Composable () -> Unit
     val visible = applications.filter { filter == null || it.status == filter }
     fun add() = scope.launch { val a = JobApplication(); repo.save(a); openId = a.id }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { ScreenBar("Applications") { trailing() } },
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { ScreenBar("Applications", large = true) { trailing() } },
         floatingActionButton = { FloatingActionButton({ add() }) { Icon(Icons.Default.Add, "Add application") } }) { padding ->
         if (applications.isEmpty()) {
             EmptyState(Icons.Outlined.Work, "No applications yet", "Track the jobs you're going after: status, interviews, and which resume you sent.", Modifier.padding(padding)) {

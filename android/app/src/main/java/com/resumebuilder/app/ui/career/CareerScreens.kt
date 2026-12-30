@@ -114,7 +114,7 @@ private fun CareerHome(container: AppContainer, trailing: @Composable () -> Unit
     androidx.compose.runtime.LaunchedEffect(profiles.isEmpty()) { if (profiles.isEmpty()) CareerImporter.profile(repo) }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
-        ScreenBar("Career") {
+        ScreenBar("Career", large = true) {
             trailing()
             OverflowMenu(buildList {
                 if (resumes.isEmpty()) add("Create a resume first" to {})
