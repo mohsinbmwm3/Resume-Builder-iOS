@@ -9,5 +9,6 @@ class ResumeBuilderApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        com.resumebuilder.app.util.ExportFiles.purgeOld(this)
     }
 }

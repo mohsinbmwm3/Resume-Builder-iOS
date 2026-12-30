@@ -1,14 +1,12 @@
 package com.resumebuilder.app.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.resumebuilder.app.AppContainer
+import com.resumebuilder.app.ui.resumes.EditorScreen
+import com.resumebuilder.app.ui.resumes.ResumeListScreen
+import java.util.UUID
 
 enum class MainTab(val label: String, val icon: ImageVector) {
     Resumes("Resumes", Icons.Outlined.Description),
@@ -33,46 +37,50 @@ enum class MainTab(val label: String, val icon: ImageVector) {
     Applications("Applications", Icons.Outlined.Work)
 }
 
-/** The app's home: four tabs, the same as on iPhone. */
+object Routes {
+    const val Home = "home"
+    const val Editor = "resume/{id}"
+    fun editor(id: UUID) = "resume/$id"
+}
+
+/** The app's home: four tabs, the same as on iPhone. Resumes open full screen on top of them. */
 @Composable
 fun AppRoot(container: AppContainer) {
+    val nav = rememberNavController()
+    NavHost(nav, startDestination = Routes.Home) {
+        composable(Routes.Home) { Home(container, onOpenResume = { nav.navigate(Routes.editor(it)) }) }
+        composable(Routes.Editor) { entry ->
+            val id = UUID.fromString(entry.arguments?.getString("id"))
+            EditorScreen(container, id, onBack = { nav.popBackStack() })
+        }
+    }
+}
+
+@Composable
+private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Resumes) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar {
                 MainTab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { tab = t },
-                        icon = { Icon(t.icon, contentDescription = null) },
-                        label = { Text(t.label) }
-                    )
+                    NavigationBarItem(tab == t, { tab = t }, { Icon(t.icon, null) }, label = { Text(t.label) })
                 }
             }
         }
     ) { padding ->
-        TabHost(tab, container, padding)
-    }
-}
-
-@Composable
-private fun TabHost(tab: MainTab, container: AppContainer, padding: PaddingValues) {
-    Box(Modifier.fillMaxSize().padding(padding)) {
-        when (tab) {
-            MainTab.Resumes -> Placeholder("Resumes")
-            MainTab.Career -> Placeholder("Career")
-            MainTab.CoverLetters -> Placeholder("Cover letters")
-            MainTab.Applications -> Placeholder("Applications")
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (tab) {
+                MainTab.Resumes -> ResumeListScreen(container, onOpenResume, extraMenu = emptyList())
+                MainTab.Career -> Placeholder("Career")
+                MainTab.CoverLetters -> Placeholder("Cover letters")
+                MainTab.Applications -> Placeholder("Applications")
+            }
         }
     }
 }
 
 @Composable
 private fun Placeholder(title: String) {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-        }
-    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(title, style = MaterialTheme.typography.titleLarge) }
 }
