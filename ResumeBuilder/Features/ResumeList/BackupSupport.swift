@@ -32,9 +32,7 @@ enum BackupFiles {
     /// Writes the resumes to a temporary JSON file and returns its URL.
     static func write(_ resumes: [Resume], name: String) throws -> URL {
         let data = try ResumeSchema.encode(resumes)
-        let illegal = CharacterSet(charactersIn: "/\\:?%*|\"<>")
-        let cleaned = name.components(separatedBy: illegal).joined().trimmingCharacters(in: .whitespaces)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(cleaned.isEmpty ? "Resume" : cleaned).json")
+        let url = ExportFiles.url(name: name, ext: "json")
         try data.write(to: url, options: .atomic)
         return url
     }

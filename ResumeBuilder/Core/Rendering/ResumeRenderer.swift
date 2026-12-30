@@ -15,6 +15,11 @@ enum ResumeRenderer {
         PDFExport.makeData(document: document, style: style, title: title)
     }
 
+    /// Drops every cached preview. They are redrawn the next time they are needed.
+    static func clearThumbnails() {
+        thumbnails.removeAllObjects()
+    }
+
     static func cachedThumbnail(key: String) -> UIImage? {
         thumbnails.object(forKey: key as NSString)
     }
