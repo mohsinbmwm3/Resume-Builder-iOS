@@ -155,7 +155,8 @@ import SwiftData
 enum ModelContainerForTests {
     static func make() throws -> ModelContainer {
         let schema = Schema([Resume.self, SectionModel.self, ItemModel.self, ThemeModel.self,
-                             CoverLetter.self, JobApplication.self])
+                             CoverLetter.self, JobApplication.self,
+                             CareerProfile.self, CareerItem.self, Achievement.self, CareerSkill.self])
         return try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }
 }

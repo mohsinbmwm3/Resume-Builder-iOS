@@ -17,7 +17,8 @@ struct ResumeBuilderApp: App {
             UserDefaults.standard.set(true, forKey: "onboarding.completed")
         }
         let schema = Schema([Resume.self, SectionModel.self, ItemModel.self, ThemeModel.self,
-                             CoverLetter.self, JobApplication.self])
+                             CoverLetter.self, JobApplication.self,
+                             CareerProfile.self, CareerItem.self, Achievement.self, CareerSkill.self])
         do {
             container = try ModelContainer(for: schema)
             storeFailed = false

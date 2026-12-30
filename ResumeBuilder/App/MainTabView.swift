@@ -9,6 +9,8 @@ struct MainTabView: View {
         TabView {
             RootView()
                 .tabItem { Label("Resumes", systemImage: "doc.text") }
+            CareerView()
+                .tabItem { Label("Career", systemImage: "person.text.rectangle") }
             CoverLettersView()
                 .tabItem { Label("Cover letters", systemImage: "envelope") }
             ApplicationsView()
