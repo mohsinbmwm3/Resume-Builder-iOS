@@ -71,12 +71,19 @@ final class SyncEngine: ObservableObject {
         pending = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
             guard !Task.isCancelled else { return }
-            await self?.syncNow()
+            // Run directly. Going through `syncNow` would cancel this very task and break the network calls.
+            await self?.performSync()
         }
     }
 
+    /// Syncs right away, replacing any sync that was waiting its turn.
     func syncNow() async {
         pending?.cancel()
+        pending = nil
+        await performSync()
+    }
+
+    private func performSync() async {
         guard let context, let user = account.user, status != .syncing else { return }
         status = .syncing
         note = nil
@@ -85,6 +92,11 @@ final class SyncEngine: ObservableObject {
             let now = Date()
             SyncState.setLastSync(now, user.id)
             lastSync = now
+            status = .idle
+        } catch is CancellationError {
+            // The screen that asked went away (for example a pull to refresh was released). Try again next time.
+            status = .idle
+        } catch let error as URLError where error.code == .cancelled {
             status = .idle
         } catch {
             status = .failed(error.localizedDescription)

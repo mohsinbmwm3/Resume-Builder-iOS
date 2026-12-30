@@ -210,8 +210,10 @@ final class AccountStore: ObservableObject {
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
-            throw AccountError.message("Couldn't reach the server. Check your connection.")
+            throw AccountError.message("Couldn't reach the server (\((error as? URLError)?.code.rawValue ?? 0)). Check your connection.")
         }
     }
 
