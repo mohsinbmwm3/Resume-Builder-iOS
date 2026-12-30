@@ -67,8 +67,8 @@ First release. Build resumes from 20 professional samples, keep your career in o
 
 ## URLs
 
-- Privacy policy: [your public URL]/privacy.html (page is in `docs/privacy.html`)
-- Support: [your public URL]/index.html (page is in `docs/index.html`)
+- Privacy policy: [your public URL]/privacy.html (page is in `docs/privacy.html` at the repo root)
+- Support: [your public URL]/index.html (page is in `docs/index.html` at the repo root)
 - Marketing URL: optional
 
 ## Age rating
@@ -83,4 +83,4 @@ AI writing help uses Apple's on-device model where available. Otherwise it calls
 
 ## Export compliance
 
-The app only uses standard HTTPS and Apple's system frameworks. In `project.yml` this is `ITSAppUsesNonExemptEncryption: false`, so App Store Connect won't ask on every upload.
+The app only uses standard HTTPS and Apple's system frameworks. In `ios/project.yml` this is `ITSAppUsesNonExemptEncryption: false`, so App Store Connect won't ask on every upload.

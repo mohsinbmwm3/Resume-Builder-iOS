@@ -1,6 +1,6 @@
 # App Privacy answers ("nutrition label")
 
-Enter these in App Store Connect, App Privacy. They match `docs/privacy.html`. If the app or the policy changes, update both.
+Enter these in App Store Connect, App Privacy. They match `docs/privacy.html` (repo root). If the app or the policy changes, update both.
 
 ## Do you or your third-party partners collect data from this app?
 

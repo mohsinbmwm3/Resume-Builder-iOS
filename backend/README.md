@@ -40,7 +40,7 @@ Get a free Gemini key at https://aistudio.google.com/apikey.
 
 ## Connect the app
 
-In `project.yml`, set the build setting to the `ProxyUrl` value (it must be https):
+In `ios/project.yml`, set the build setting to the `ProxyUrl` value (it must be https):
 
 ```yaml
 AI_PROXY_URL: "https://abc123.lambda-url.us-east-1.on.aws/"

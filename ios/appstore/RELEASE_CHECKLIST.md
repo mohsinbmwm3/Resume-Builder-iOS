@@ -5,13 +5,13 @@
 - [x] App icon (`appstore/make_icon.py` draws it into the asset catalog)
 - [x] Privacy policy and support pages (`docs/`)
 - [x] Store listing text and privacy answers (`appstore/`)
-- [ ] Fill `[SUPPORT_EMAIL]` in `docs/privacy.html` and `docs/index.html`
+- [ ] Fill `[SUPPORT_EMAIL]` in `docs/privacy.html` (repo root) and `docs/index.html` (repo root)
 - [ ] Publish `docs/` (GitHub Pages: repo Settings, Pages, deploy from a branch, folder `/docs`). Pages serves the default branch, so merge this work into `main` first, or choose the branch in Pages settings.
 - [ ] Choose the app name
 
 ## Once the developer account is active
 
-1. **Bundle ID.** Pick your own, for example `com.<yourname>.resumebuilder`. Register it at developer.apple.com, Identifiers, and turn on **Sign in with Apple**. Set it as `PRODUCT_BUNDLE_IDENTIFIER` in your local `project.yml`, and set your personal team ID. Keep both out of git.
+1. **Bundle ID.** Pick your own, for example `com.<yourname>.resumebuilder`. Register it at developer.apple.com, Identifiers, and turn on **Sign in with Apple**. Set it as `PRODUCT_BUNDLE_IDENTIFIER` in your local `ios/project.yml`, and set your personal team ID. Keep both out of git.
 2. **Sign in with Apple in the app.** Required by App Store guideline 4.8 because the app offers Google sign-in. Add the capability, then I add the button and the backend already accepts it.
 3. **Backend settings** (Lambda environment variables): `APPLE_AUDIENCES` = the new bundle ID. Create a new iOS OAuth client in Google Cloud for the new bundle ID, then update `GOOGLE_AUDIENCES` and the local `GOOGLE_CLIENT_ID`.
 4. **Create the app** in App Store Connect with the name, bundle ID and your SKU.
