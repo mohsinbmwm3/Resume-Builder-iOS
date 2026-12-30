@@ -46,44 +46,35 @@ final class SyncEngine: ObservableObject {
     @Published private(set) var lastSync: Date?
     /// A gentle note when something was skipped, for example a document that is too large.
     @Published private(set) var note: String?
+    /// How many documents differ from the server. Shown so you know when there is something to sync.
+    @Published private(set) var pendingChanges = 0
+    /// Goes up when a sync deleted or restructured something that a screen might be showing.
+    /// The home view uses it to rebuild itself, so no screen is left pointing at a deleted item.
+    @Published private(set) var contentRevision = 0
 
     private var context: ModelContext?
-    private var pending: Task<Void, Never>?
-    private var observer: NSObjectProtocol?
     private let account = AccountStore.shared
 
     private init() {}
 
-    /// Called once at launch with the app's main context. Also starts watching for saves.
+    /// Sync only happens when the person asks for it: Sync now, or pull to refresh.
     func attach(_ context: ModelContext) {
         guard self.context == nil else { return }
         self.context = context
-        if let user = account.user { lastSync = SyncState.lastSync(user.id) }
-        observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.syncSoon() }
+        refreshStatus()
+    }
+
+    /// Reads what is saved about the signed in account: last sync time and the number of waiting changes.
+    func refreshStatus() {
+        guard let context, let user = account.user else { lastSync = nil; pendingChanges = 0; return }
+        lastSync = SyncState.lastSync(user.id)
+        if let index = try? SyncIndex(context: context) {
+            pendingChanges = SyncLogic.plan(local: index.all(), ledger: SyncState.ledger(user.id),
+                                            now: SyncLogic.millis(Date())).count
         }
     }
 
-    /// Waits a few seconds so a burst of edits becomes one sync.
-    func syncSoon(after seconds: Double = 5) {
-        guard account.isSignedIn, status != .syncing else { return }
-        pending?.cancel()
-        pending = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            // Run directly. Going through `syncNow` would cancel this very task and break the network calls.
-            await self?.performSync()
-        }
-    }
-
-    /// Syncs right away, replacing any sync that was waiting its turn.
     func syncNow() async {
-        pending?.cancel()
-        pending = nil
-        await performSync()
-    }
-
-    private func performSync() async {
         guard let context, let user = account.user, status != .syncing else { return }
         status = .syncing
         note = nil
@@ -94,19 +85,21 @@ final class SyncEngine: ObservableObject {
             lastSync = now
             status = .idle
         } catch is CancellationError {
-            // The screen that asked went away (for example a pull to refresh was released). Try again next time.
+            // The screen that asked went away (for example a pull to refresh was released). Nothing was lost.
             status = .idle
         } catch let error as URLError where error.code == .cancelled {
             status = .idle
         } catch {
             status = .failed(error.localizedDescription)
         }
+        refreshStatus()
     }
 
     /// Clears what this device remembers about an account (used after deleting it).
     func forget(userID: String) {
         SyncState.forget(userID)
         lastSync = nil
+        pendingChanges = 0
         status = .idle
     }
 
@@ -117,6 +110,7 @@ final class SyncEngine: ObservableObject {
         var applied: [String: Int64] = [:]
         var removed: Set<String> = []
         var skipped = 0
+        var structural = false
     }
 
     private func run(userID: String, context: ModelContext) async throws {
@@ -154,6 +148,7 @@ final class SyncEngine: ObservableObject {
 
         SyncState.saveLedger(state.ledger, userID)
         SyncState.setCursor(newest, userID)
+        if state.structural { contentRevision += 1 }
         if state.skipped > 0 {
             note = state.skipped == 1 ? "1 item couldn't be synced." : "\(state.skipped) items couldn't be synced."
         }
@@ -268,20 +263,27 @@ final class SyncEngine: ObservableObject {
 
     private func handle(_ change: IncomingChange, index: SyncIndex, context: ModelContext, state: inout Run) throws {
         guard let collection = SyncCollection(rawValue: change.collection) else { return }
-        let local = index.doc(collection, change.id).map { (stamp: $0.stamp, hash: $0.hash) }
         let key = change.key
+        let entry = state.ledger[key]
+        let local = index.doc(collection, change.id).map { (stamp: $0.comparisonStamp(entry: entry), hash: $0.hash) }
 
-        switch SyncLogic.action(for: change, local: local, entry: state.ledger[key]) {
+        switch SyncLogic.action(for: change, local: local, entry: entry) {
         case .ignore:
             if change.deleted, local == nil { state.ledger[key] = nil }
+        case .keepLocal:
+            // Make the next push newer than the deletion, so the edited document comes back everywhere.
+            state.ledger[key] = SyncLedgerEntry(hash: entry?.hash ?? "", stamp: max(entry?.stamp ?? 0, change.stamp))
         case .delete:
             remove(collection, change.id, index: index, context: context)
+            state.structural = true
             state.removed.insert(key)
             state.applied[key] = nil
         case .apply:
             guard let data = change.data else { return }
             do {
-                try apply(collection, id: change.id, data: data, stamp: change.stamp, index: index, context: context)
+                if try apply(collection, id: change.id, data: data, stamp: change.stamp, index: index, context: context) {
+                    state.structural = true
+                }
                 state.applied[key] = change.stamp
                 state.removed.remove(key)
             } catch {
@@ -290,24 +292,31 @@ final class SyncEngine: ObservableObject {
         }
     }
 
-    private func apply(_ c: SyncCollection, id: UUID, data: Data, stamp: Int64, index: SyncIndex, context: ModelContext) throws {
+    /// Applies one document. Returns true when it replaced or removed objects that a screen might be showing.
+    @discardableResult
+    private func apply(_ c: SyncCollection, id: UUID, data: Data, stamp: Int64, index: SyncIndex, context: ModelContext) throws -> Bool {
         let when = SyncLogic.date(millis: stamp)
         switch c {
         case .resume:
             let dto = try SyncCodec.decode(ResumeDTO.self, from: data)
             let fresh = ResumeSchema.makeResume(from: dto)
             let newSections = fresh.sections
-            fresh.sections = []   // the sections move to the real resume, so the scratch one lets go of them
+            fresh.sections = []   // the sections may move to the real resume, so the scratch one lets go of them
             if let r = index.resumes[id] {
-                for s in r.sections {
-                    Array(s.items).forEach { context.delete($0) }
-                    context.delete(s)
+                var replaced = false
+                if !Self.updateInPlace(r, from: dto) {
+                    // The shape changed (sections or items added or removed), so swap them wholesale.
+                    for s in r.sections {
+                        Array(s.items).forEach { context.delete($0) }
+                        context.delete(s)
+                    }
+                    for s in newSections {
+                        s.items.forEach { context.insert($0) }
+                        context.insert(s)
+                    }
+                    r.sections = newSections
+                    replaced = true
                 }
-                for s in newSections {
-                    s.items.forEach { context.insert($0) }
-                    context.insert(s)
-                }
-                r.sections = newSections
                 r.title = dto.title
                 r.person = dto.person
                 r.layoutMode = fresh.layoutMode
@@ -323,6 +332,7 @@ final class SyncEngine: ObservableObject {
                 // A synced copy without a photo (too large to send) never removes the one on this device.
                 if let photo = dto.photo { r.photoData = photo }
                 r.updatedAt = when
+                return replaced
             } else {
                 fresh.id = id
                 fresh.updatedAt = when
@@ -334,6 +344,7 @@ final class SyncEngine: ObservableObject {
                 fresh.sections = newSections
                 context.insert(fresh)
                 index.resumes[id] = fresh
+                return false
             }
 
         case .coverLetter:
@@ -380,6 +391,28 @@ final class SyncEngine: ObservableObject {
             s.name = d.name; s.group = d.group; s.updatedAt = when
             if index.skills[id] == nil { context.insert(s); index.skills[id] = s }
         }
+        return false
+    }
+
+    /// Updates an existing resume's text when its shape (sections and items) is unchanged, so open screens keep working.
+    private static func updateInPlace(_ r: Resume, from dto: ResumeDTO) -> Bool {
+        let sections = r.orderedSections
+        guard sections.count == dto.sections.count else { return false }
+        for (s, d) in zip(sections, dto.sections) where s.orderedItems.count != d.items.count { return false }
+        for (s, d) in zip(sections, dto.sections) {
+            s.kind = SectionKind(rawValue: d.kind) ?? .custom
+            s.title = d.title
+            s.isVisible = d.isVisible
+            for (item, di) in zip(s.orderedItems, d.items) {
+                item.headline = di.headline
+                item.subheadline = di.subheadline
+                item.startDate = di.startDate
+                item.endDate = di.endDate
+                item.location = di.location
+                item.bullets = di.bullets
+            }
+        }
+        return true
     }
 
     private func remove(_ c: SyncCollection, _ id: UUID, index: SyncIndex, context: ModelContext) {

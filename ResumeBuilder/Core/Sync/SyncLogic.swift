@@ -19,10 +19,17 @@ struct LocalDoc {
     let stamp: Int64
     let hash: String
     let data: Data
-    /// False for documents that must not be uploaded, such as an empty career profile.
-    let pushable: Bool
+    /// True for an empty stand-in, such as a blank career profile or a half-typed achievement.
+    /// It is only uploaded if the server already has that document (so clearing one still syncs).
+    let placeholder: Bool
 
     var key: String { SyncLogic.key(collection, id) }
+
+    /// The timestamp used when comparing with the server. A placeholder that was never synced counts as oldest,
+    /// so it can never overwrite real data from another device.
+    func comparisonStamp(entry: SyncLedgerEntry?) -> Int64 {
+        placeholder && entry == nil ? 0 : stamp
+    }
 }
 
 /// A change to send to the server.
@@ -49,6 +56,8 @@ enum IncomingAction: Equatable {
     case apply
     case delete
     case ignore
+    /// The server says deleted, but this device has edits it hasn't sent. The edits win and are sent next.
+    case keepLocal
 }
 
 enum SyncLogic {
@@ -70,8 +79,8 @@ enum SyncLogic {
 
         for doc in local {
             present.insert(doc.key)
-            guard doc.pushable else { continue }
             let entry = ledger[doc.key]
+            if doc.placeholder && entry == nil { continue }
             if entry?.hash == doc.hash { continue }
 
             var stamp = doc.stamp
@@ -95,9 +104,11 @@ enum SyncLogic {
     static func action(for remote: IncomingChange, local: (stamp: Int64, hash: String)?, entry: SyncLedgerEntry?) -> IncomingAction {
         if remote.deleted {
             guard let local else { return .ignore }
-            // Delete unless there are newer edits here that haven't been sent yet.
+            // A deletion is stamped when it reached the server, not when the person pressed delete, so it can't
+            // be compared fairly with an edit. Losing typed text is worse than a document coming back,
+            // so unsent edits always win over a deletion.
             let hasUnsentEdits = entry.map { $0.hash != local.hash } ?? true
-            return (!hasUnsentEdits || local.stamp <= remote.stamp) ? .delete : .ignore
+            return hasUnsentEdits ? .keepLocal : .delete
         }
         guard let local else {
             // We deleted it here and haven't told the server yet. Our deletion goes out next.

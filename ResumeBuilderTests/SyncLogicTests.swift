@@ -4,8 +4,8 @@ import XCTest
 final class SyncLogicTests: XCTestCase {
     private let id = UUID()
 
-    private func doc(_ hash: String, stamp: Int64 = 1000, pushable: Bool = true) -> LocalDoc {
-        LocalDoc(collection: "resume", id: id, stamp: stamp, hash: hash, data: Data("{}".utf8), pushable: pushable)
+    private func doc(_ hash: String, stamp: Int64 = 1000, placeholder: Bool = false) -> LocalDoc {
+        LocalDoc(collection: "resume", id: id, stamp: stamp, hash: hash, data: Data("{}".utf8), placeholder: placeholder)
     }
     private func change(stamp: Int64, deleted: Bool = false) -> IncomingChange {
         IncomingChange(collection: "resume", id: id, stamp: stamp, deleted: deleted, data: deleted ? nil : Data("{}".utf8))
@@ -47,10 +47,22 @@ final class SyncLogicTests: XCTestCase {
         XCTAssertEqual(plan[0].stamp, 5000)
     }
 
-    func testPlaceholderDocumentsAreNotPushedButAreNotTombstoned() {
+    func testPlaceholderThatWasNeverSyncedIsNotPushedAndNotTombstoned() {
+        XCTAssertTrue(SyncLogic.plan(local: [doc("b", placeholder: true)], ledger: [:], now: 5000).isEmpty)
+    }
+
+    func testPlaceholderThatWasSyncedBeforeIsPushedSoClearingItSyncs() {
         let ledger = [key: SyncLedgerEntry(hash: "a", stamp: 1000)]
-        let plan = SyncLogic.plan(local: [doc("b", pushable: false)], ledger: ledger, now: 5000)
-        XCTAssertTrue(plan.isEmpty)
+        let plan = SyncLogic.plan(local: [doc("b", placeholder: true)], ledger: ledger, now: 5000)
+        XCTAssertEqual(plan.count, 1)
+        XCTAssertFalse(plan[0].deleted)
+    }
+
+    func testUnsyncedPlaceholderNeverBeatsServerData() {
+        let d = doc("b", stamp: 9000, placeholder: true)
+        XCTAssertEqual(d.comparisonStamp(entry: nil), 0)
+        XCTAssertEqual(d.comparisonStamp(entry: SyncLedgerEntry(hash: "a", stamp: 1)), 9000)
+        XCTAssertEqual(SyncLogic.action(for: change(stamp: 100), local: (stamp: d.comparisonStamp(entry: nil), hash: "b"), entry: nil), .apply)
     }
 
     // MARK: What to do with changes from the server
@@ -82,9 +94,19 @@ final class SyncLogicTests: XCTestCase {
         XCTAssertEqual(SyncLogic.action(for: change(stamp: 2000, deleted: true), local: (stamp: 1000, hash: "a"), entry: entry), .delete)
     }
 
-    func testRemoteDeleteKeepsNewerUnsentEdits() {
+    func testUnsentEditsAlwaysBeatARemoteDelete() {
         let entry = SyncLedgerEntry(hash: "a", stamp: 1000)
-        XCTAssertEqual(SyncLogic.action(for: change(stamp: 2000, deleted: true), local: (stamp: 3000, hash: "edited"), entry: entry), .ignore)
+        // Even if the delete is stamped later than the edit, the typed text is kept.
+        XCTAssertEqual(SyncLogic.action(for: change(stamp: 9000, deleted: true), local: (stamp: 3000, hash: "edited"), entry: entry), .keepLocal)
+        XCTAssertEqual(SyncLogic.action(for: change(stamp: 2000, deleted: true), local: (stamp: 3000, hash: "edited"), entry: nil), .keepLocal)
+    }
+
+    func testKeptDocumentIsPushedNewerThanTheDeletion() {
+        // After keepLocal the engine records the deletion's stamp, so the next push must beat it.
+        let ledger = [key: SyncLedgerEntry(hash: "a", stamp: 9000)]
+        let plan = SyncLogic.plan(local: [doc("edited", stamp: 3000)], ledger: ledger, now: 5000)
+        XCTAssertEqual(plan[0].stamp, 9001)
+        XCTAssertFalse(plan[0].deleted)
     }
 
     func testRemoteDeleteOfUnknownDocumentIsIgnored() {

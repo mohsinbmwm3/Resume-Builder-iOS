@@ -80,8 +80,7 @@ final class SyncIndex {
                 let dto = CareerProfileDTO(id: p.id, person: p.person, summary: p.summary,
                                            createdAt: p.createdAt, updatedAt: p.updatedAt)
                 // An empty profile is only a placeholder. It must never overwrite a real one on another device.
-                let blank = Self.isBlank(p)
-                return make(c, id, blank ? .distantPast : p.updatedAt, try SyncCodec.encode(dto), pushable: !blank)
+                return make(c, id, p.updatedAt, try SyncCodec.encode(dto), placeholder: Self.isBlank(p))
 
             case .careerItem:
                 guard let i = items[id] else { return nil }
@@ -96,7 +95,7 @@ final class SyncIndex {
                 let empty = a.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 let dto = AchievementDTO(id: a.id, text: a.text, tags: a.tags, itemID: a.itemID, sourceRaw: a.sourceRaw,
                                          isPinned: a.isPinned, createdAt: a.createdAt, updatedAt: a.updatedAt)
-                return make(c, id, a.updatedAt, try SyncCodec.encode(dto), pushable: !empty)
+                return make(c, id, a.updatedAt, try SyncCodec.encode(dto), placeholder: empty)
 
             case .careerSkill:
                 guard let s = skills[id] else { return nil }
@@ -114,9 +113,8 @@ final class SyncIndex {
             .allSatisfy { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } && person.links.isEmpty
     }
 
-    private func make(_ c: SyncCollection, _ id: UUID, _ updatedAt: Date, _ data: Data, pushable: Bool = true) -> LocalDoc {
-        LocalDoc(collection: c.rawValue, id: id,
-                 stamp: updatedAt == .distantPast ? 0 : SyncLogic.millis(updatedAt),
-                 hash: SyncLogic.hash(data), data: data, pushable: pushable)
+    private func make(_ c: SyncCollection, _ id: UUID, _ updatedAt: Date, _ data: Data, placeholder: Bool = false) -> LocalDoc {
+        LocalDoc(collection: c.rawValue, id: id, stamp: SyncLogic.millis(updatedAt),
+                 hash: SyncLogic.hash(data), data: data, placeholder: placeholder)
     }
 }

@@ -45,12 +45,18 @@ struct AccountView: View {
                             Text(last, style: .relative).foregroundStyle(.secondary) + Text(" ago").foregroundStyle(.secondary)
                         }
                     }
+                    HStack {
+                        Text("Waiting to sync")
+                        Spacer()
+                        Text(sync.pendingChanges == 0 ? "Nothing" : "\(sync.pendingChanges) \(sync.pendingChanges == 1 ? "change" : "changes")")
+                            .foregroundStyle(.secondary)
+                    }
                     Button("Sync now") { Task { await sync.syncNow() } }
                         .disabled(sync.status == .syncing)
                 } header: {
                     Text("Sync")
                 } footer: {
-                    Text(sync.note ?? "Resumes, your career profile, cover letters and applications sync to your other devices.")
+                    Text(sync.note ?? "Syncing is manual. Changes stay on this device until you tap Sync now or pull down on any list.")
                 }
 
                 if let usage = account.usage {
@@ -94,7 +100,10 @@ struct AccountView: View {
         .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        .task { await account.refreshProfile() }
+        .task {
+            sync.refreshStatus()
+            await account.refreshProfile()
+        }
         .confirmationDialog("Delete your account?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete account", role: .destructive) {
                 Task { if await account.deleteAccount() { dismiss() } }

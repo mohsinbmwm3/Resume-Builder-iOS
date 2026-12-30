@@ -141,7 +141,10 @@ final class AccountStore: ObservableObject {
 
     /// An authorized call. If the server says the token is stale, refreshes once and retries.
     func authorized(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> (Data, Int) {
-        guard var token = await accessToken() else { throw AccountError.signedOut }
+        guard var token = await accessToken() else {
+            // Still signed in means the refresh couldn't reach the server, not that the session ended.
+            throw isSignedIn ? AccountError.message("Couldn't reach the server. Check your connection.") : AccountError.signedOut
+        }
         var result = try await send(method, path, body: body, token: token)
         if result.1 == 401, await refresh(), let fresh = KeychainStore.read(Key.access) {
             token = fresh
