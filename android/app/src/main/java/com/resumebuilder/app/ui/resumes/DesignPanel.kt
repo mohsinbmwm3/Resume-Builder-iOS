@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -107,9 +108,10 @@ fun DesignPanel(resume: Resume, onChange: ((Resume) -> Resume) -> Unit) {
         }
 
         CardSection("Paper size", Icons.Default.Description) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PageFormat.entries.forEach { f ->
-                    FilterChip(theme.pageFormat == f.raw, { set { it.copy(pageFormat = f.raw) } }, { Text(f.displayName) })
+            androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                PageFormat.entries.forEachIndexed { i, f ->
+                    androidx.compose.material3.SegmentedButton(theme.pageFormat == f.raw, { set { it.copy(pageFormat = f.raw) } },
+                        androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, PageFormat.entries.size)) { Text(f.displayName) }
                 }
             }
         }
@@ -134,16 +136,21 @@ private fun CustomColor(current: String, onPick: (String) -> Unit) {
 internal fun TemplateRow(title: String, templates: List<ResumeTemplate>, doc: ResumeDocument, base: ResumeStyle,
                         selected: ResumeTemplate, onSelect: (ResumeTemplate) -> Unit) {
     Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        templates.forEach { t ->
-            val isSel = t == selected
-            Column(Modifier.width(104.dp).clickable { onSelect(t) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.clip(RoundedCornerShape(8.dp))
-                    .border(BorderStroke(if (isSel) 2.dp else 0.5.dp, if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline), RoundedCornerShape(8.dp))) {
-                    PageThumbnail(doc, base.copy(template = t), Modifier.fillMaxWidth())
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        templates.chunked(3).forEach { rowItems ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                rowItems.forEach { t ->
+                    val isSel = t == selected
+                    Column(Modifier.weight(1f).clickable { onSelect(t) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.clip(RoundedCornerShape(8.dp))
+                            .border(BorderStroke(if (isSel) 2.dp else 0.5.dp, if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline), RoundedCornerShape(8.dp))) {
+                            PageThumbnail(doc, base.copy(template = t), Modifier.fillMaxWidth())
+                        }
+                        Text(t.displayName, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                            color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                Text(t.displayName, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
-                    color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

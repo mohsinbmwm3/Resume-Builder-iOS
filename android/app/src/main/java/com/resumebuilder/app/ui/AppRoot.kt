@@ -1,5 +1,13 @@
 package com.resumebuilder.app.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -85,7 +93,14 @@ fun AppRoot(container: AppContainer) {
         TourScreen { container.prefs.setTourDone(true) }
         return
     }
-    NavHost(nav, startDestination = Routes.Home) {
+    val slide = tween<androidx.compose.ui.unit.IntOffset>(350, easing = FastOutSlowInEasing)
+    NavHost(nav, startDestination = Routes.Home,
+        // Screens slide in from the right and the one underneath moves left a little, like UINavigationController.
+        enterTransition = { slideInHorizontally(slide) { it } },
+        exitTransition = { slideOutHorizontally(slide) { -it / 3 } },
+        popEnterTransition = { slideInHorizontally(slide) { -it / 3 } },
+        popExitTransition = { slideOutHorizontally(slide) { it } }
+    ) {
         composable(Routes.Home) { Home(container, onOpenResume = { nav.navigate(Routes.editor(it)) }, onOpenAiSettings = { nav.navigate(Routes.AiSettings) }, onOpenAccount = { nav.navigate(Routes.Account) }, onOpenSettings = { nav.navigate(Routes.Settings) }) }
         composable(Routes.Settings) {
             SettingsScreen(container, onOpenAi = { nav.navigate(Routes.AiSettings) }, onOpenAccount = { nav.navigate(Routes.Account) },
@@ -119,13 +134,15 @@ private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAi
             LocalScanScreen provides { onResume, onClose -> ScanScreen(onResume, onClose) },
             LocalJobCheck provides { resume, jd, onClose -> AtsCheckScreen(resume, jd, onClose) }
         ) { Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-            when (tab) {
+            AnimatedContent(tab, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) }, label = "tab") { shown ->
+            when (shown) {
                 MainTab.Resumes -> ResumeListScreen(container, onOpenResume, extraMenu = listOf("Account" to onOpenAccount, "AI settings" to onOpenAiSettings, "Settings" to onOpenSettings), trailing = sync)
                 MainTab.Career -> CareerScreen(container, CareerExtras(
                     tailor = { close, created -> TailorScreen(container, close, created) },
                     journal = { close -> JournalScreen(container, close) }), trailing = sync, onOpenResume = onOpenResume)
                 MainTab.CoverLetters -> androidx.compose.runtime.CompositionLocalProvider(LocalLetterDrafter provides aiLetterDrafter(container)) { CoverLettersScreen(container, sync) }
                 MainTab.Applications -> ApplicationsScreen(container, sync)
+            }
             }
         } }
     }

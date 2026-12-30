@@ -152,8 +152,8 @@ private fun ProfileCard(resume: Resume, onChange: ((Resume) -> Resume) -> Unit) 
     val addOns = LocalEditorAddOns.current
     CardSection("Profile", Icons.Default.Person) {
         Field(p.fullName, { v -> set { it.copy(fullName = v) } }, "Full name")
-        Field(p.headline, { v -> set { it.copy(headline = v) } }, "Headline (for example, Registered Nurse)")
-        addOns.headlineTools(resume) { text -> set { it.copy(headline = text) } }
+        Field(p.headline, { v -> set { it.copy(headline = v) } }, "Headline", placeholder = "For example, Registered Nurse",
+            trailing = { Row { addOns.headlineTools(resume) { text -> set { it.copy(headline = text) } } } })
         Field(p.email, { v -> set { it.copy(email = ContactValidation.sanitizeEmail(v)) } }, "Email",
             error = ContactValidation.emailError(p.email), keyboardType = KeyboardType.Email)
         Field(p.phone, { v -> set { it.copy(phone = ContactValidation.sanitizePhone(v)) } }, "Phone",

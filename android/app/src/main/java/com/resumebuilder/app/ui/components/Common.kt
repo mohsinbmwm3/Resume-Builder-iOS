@@ -6,8 +6,22 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Feedback
+import androidx.compose.material.icons.filled.WavingHand
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -118,7 +132,13 @@ fun SliderRow(title: String, valueText: String, value: Double, range: ClosedFloa
                 val snapped = Math.round((v - range.start.toFloat()) / step.toFloat()) * step + range.start
                 onChange(snapped.coerceIn(range.start, range.endInclusive))
             },
-            valueRange = range.start.toFloat()..range.endInclusive.toFloat(), steps = steps
+            valueRange = range.start.toFloat()..range.endInclusive.toFloat(), steps = 0,
+            thumb = {
+                Box(Modifier.size(28.dp).shadow(4.dp, androidx.compose.foundation.shape.CircleShape)
+                    .background(androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.CircleShape))
+            },
+            track = { state -> androidx.compose.material3.SliderDefaults.Track(state, thumbTrackGapSize = 0.dp) },
+            colors = androidx.compose.material3.SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
         )
     }
 }
@@ -159,16 +179,42 @@ fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modi
     }
 }
 
+private fun menuIcon(label: String): ImageVector? {
+    val l = label.lowercase()
+    return when {
+        "back up" in l -> Icons.Default.IosShare
+        "restore" in l -> Icons.Default.Download
+        "account" in l -> Icons.Default.AccountCircle
+        "ai settings" in l || "assistant" in l -> Icons.Default.AutoAwesome
+        "settings" in l || "storage" in l -> Icons.Default.Settings
+        "tour" in l -> Icons.Default.WavingHand
+        "feedback" in l -> Icons.Default.Feedback
+        "rate" in l -> Icons.Default.StarBorder
+        "rename" in l -> Icons.Default.Edit
+        "ats" in l -> Icons.Default.Verified
+        "free-form" in l -> Icons.Default.Crop
+        "structured" in l -> Icons.AutoMirrored.Filled.ViewList
+        "import" in l -> Icons.Default.Download
+        "clear" in l || "delete" in l -> Icons.Default.Delete
+        else -> null
+    }
+}
+
 /** A "more" button with a dropdown. Items are (label, action) pairs; a null label is a divider. */
 @Composable
 fun OverflowMenu(items: List<Pair<String, () -> Unit>?>, contentDescription: String = "More") {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton({ open = true }) { Icon(Icons.Default.MoreVert, contentDescription) }
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+            containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp, shadowElevation = 12.dp,
+            offset = androidx.compose.ui.unit.DpOffset(0.dp, 4.dp)) {
             items.forEach { entry ->
-                if (entry == null) androidx.compose.material3.HorizontalDivider()
-                else DropdownMenuItem(text = { Text(entry.first) }, onClick = { open = false; entry.second() })
+                if (entry == null) androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 4.dp, horizontal = 12.dp), thickness = 0.5.dp)
+                else DropdownMenuItem(
+                    text = { Text(entry.first, style = MaterialTheme.typography.bodyLarge) },
+                    leadingIcon = menuIcon(entry.first)?.let { ic -> { Icon(ic, null, tint = MaterialTheme.colorScheme.primary) } },
+                    onClick = { open = false; entry.second() })
             }
         }
     }
@@ -220,6 +266,7 @@ data class TabSpec(val label: String, val icon: ImageVector)
 /** The floating rounded tab bar from the iPhone app. */
 @Composable
 fun FloatingTabBar(tabs: List<TabSpec>, selected: Int, onSelect: (Int) -> Unit) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     androidx.compose.material3.Surface(
         Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth(),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp
@@ -231,7 +278,7 @@ fun FloatingTabBar(tabs: List<TabSpec>, selected: Int, onSelect: (Int) -> Unit) 
                 Column(
                     Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
                         .background(if (sel) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent)
-                        .clickable { onSelect(i) }.padding(vertical = 8.dp),
+                        .clickable { if (!sel) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onSelect(i) }.padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(t.icon, null, tint = tint, modifier = Modifier.size(26.dp))
