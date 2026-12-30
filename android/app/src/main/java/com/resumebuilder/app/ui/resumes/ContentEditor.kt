@@ -66,7 +66,10 @@ import java.util.UUID
 class EditorAddOns(
     val summaryTools: @Composable (resume: Resume, onText: (String) -> Unit) -> Unit = { _, _ -> },
     val headlineTools: @Composable (resume: Resume, onText: (String) -> Unit) -> Unit = { _, _ -> },
-    val bulletTools: @Composable (resume: Resume, item: Item, section: Section, onBullets: (List<String>) -> Unit) -> Unit = { _, _, _, _ -> }
+    /** Item level: for example "speak a bullet". [onBullets] adds new lines. */
+    val bulletTools: @Composable (resume: Resume, item: Item, section: Section, onBullets: (List<String>) -> Unit) -> Unit = { _, _, _, _ -> },
+    /** One existing detail point: for example "improve wording". */
+    val bulletTextTools: @Composable (resume: Resume, item: Item, text: String, onText: (String) -> Unit) -> Unit = { _, _, _, _ -> }
 )
 
 val LocalEditorAddOns = androidx.compose.runtime.staticCompositionLocalOf { EditorAddOns() }
@@ -305,7 +308,10 @@ private fun ItemCard(item: Item, section: Section, resume: Resume, onChange: (It
                 Text("•", Modifier.padding(top = 18.dp))
                 Field(b, { v -> onChange(item.copy(bullets = item.bullets.toMutableList().also { it[i] = v })) },
                     if (kind == SectionKind.Skills) "Skill line" else "Detail point", Modifier.weight(1f), singleLine = false)
-                IconButton({ onChange(item.copy(bullets = item.bullets.toMutableList().also { it.removeAt(i) })) }) { Icon(Icons.Default.Close, "Remove detail point") }
+                Column {
+                    IconButton({ onChange(item.copy(bullets = item.bullets.toMutableList().also { it.removeAt(i) })) }) { Icon(Icons.Default.Close, "Remove detail point") }
+                    if (kind != SectionKind.Skills) addOns.bulletTextTools(resume, item, b) { v -> onChange(item.copy(bullets = item.bullets.toMutableList().also { it[i] = v })) }
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
