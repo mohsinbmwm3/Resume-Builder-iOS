@@ -24,6 +24,15 @@ struct MainTabView: View {
             SyncEngine.shared.attach(modelContext)
             await SyncEngine.shared.syncNow()
         }
+        // While the app is open, check for changes from other devices every 45 seconds.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 45_000_000_000)
+                guard !Task.isCancelled else { return }
+                if account.isSignedIn { await SyncEngine.shared.syncNow() }
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { SyncEngine.shared.syncSoon(after: 1) }
         }
