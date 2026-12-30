@@ -116,3 +116,15 @@ struct ResumeDocument {
         self.photoKey = resume.photoData?.hashValue ?? 0
     }
 }
+
+extension ResumeDocument {
+    /// The blocks in the order a template draws them. Most keep your order. "Skills first" moves the
+    /// Summary and Skills to the top, which suits career changers and new graduates.
+    func blocks(for template: ResumeTemplate) -> [Block] {
+        guard template.skillsFirst else { return blocks }
+        let summary = blocks.filter { $0.kind == .summary }
+        let skills = blocks.filter { $0.kind == .skills }
+        let rest = blocks.filter { $0.kind != .summary && $0.kind != .skills }
+        return summary + skills + rest
+    }
+}

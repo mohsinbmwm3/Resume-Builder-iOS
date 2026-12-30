@@ -122,8 +122,9 @@ enum PDFExport {
         if style.template.headerRule {
             items.append(ruleItem(column: column, color: UIColor(white: 0.45, alpha: 1), before: style.gap(8)))
         }
-        items.append(contentsOf: bodyItems(doc.blocks, style: style, column: column,
-                                           decoration: style.template.sectionDecoration, timeline: false))
+        items.append(contentsOf: bodyItems(doc.blocks(for: style.template), style: style, column: column,
+                                           decoration: style.template.sectionDecoration,
+                                           timeline: style.template.usesTimeline))
 
         let pages = paginate(items, firstTop: style.margin, top: style.margin, bottom: style.pageHeight - style.margin)
 

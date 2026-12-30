@@ -18,9 +18,9 @@ enum TemplateCategory {
 /// The live preview and thumbnails show that same PDF, so every template works everywhere.
 enum ResumeTemplate: String, CaseIterable, Identifiable {
     // Color
-    case modern, accent, banner, sidebar, ribbon, profile
+    case modern, accent, banner, sidebar, ribbon, profile, timeline, spotlight
     // Black and white
-    case classic, compact, plain, elegant
+    case classic, compact, plain, elegant, concise, executive
 
     var id: String { rawValue }
 
@@ -39,6 +39,10 @@ enum ResumeTemplate: String, CaseIterable, Identifiable {
         case .ribbon: return "Ribbon"
         case .profile: return "Profile"
         case .elegant: return "Elegant"
+        case .timeline: return "Timeline"
+        case .spotlight: return "Skills first"
+        case .concise: return "Concise"
+        case .executive: return "Executive"
         }
     }
 
@@ -46,8 +50,8 @@ enum ResumeTemplate: String, CaseIterable, Identifiable {
 
     var category: TemplateCategory {
         switch self {
-        case .modern, .accent, .banner, .sidebar, .ribbon, .profile: return .color
-        case .classic, .compact, .plain, .elegant: return .simple
+        case .modern, .accent, .banner, .sidebar, .ribbon, .profile, .timeline, .spotlight: return .color
+        case .classic, .compact, .plain, .elegant, .concise, .executive: return .simple
         }
     }
 
@@ -99,18 +103,24 @@ enum ResumeTemplate: String, CaseIterable, Identifiable {
 
     // MARK: Look
 
-    var usesSerif: Bool { self == .compact }
+    var usesSerif: Bool { self == .compact || self == .executive }
 
     var centeredHeader: Bool {
         switch self {
-        case .compact, .plain, .banner, .elegant: return true
+        case .compact, .plain, .banner, .elegant, .executive: return true
         default: return false
         }
     }
 
-    var accentName: Bool { self == .modern }
+    /// Draws a dotted timeline beside Experience (single-column templates).
+    var usesTimeline: Bool { self == .timeline }
+
+    /// Puts Skills right after the Summary, ahead of Experience. Good for career changers and new graduates.
+    var skillsFirst: Bool { self == .spotlight }
+
+    var accentName: Bool { self == .modern || self == .timeline }
     var grayName: Bool { self == .accent }
-    var uppercaseName: Bool { self == .accent || self == .elegant }
+    var uppercaseName: Bool { self == .accent || self == .elegant || self == .executive }
     var accentContact: Bool { self == .accent }
 
     var nameWeight: UIFont.Weight { self == .elegant ? .light : .bold }
@@ -118,6 +128,7 @@ enum ResumeTemplate: String, CaseIterable, Identifiable {
     var nameKern: CGFloat {
         switch self {
         case .elegant: return 3
+        case .executive: return 2
         case .accent: return 0.6
         default: return 0
         }
@@ -126,13 +137,16 @@ enum ResumeTemplate: String, CaseIterable, Identifiable {
     var uppercaseHeadline: Bool { self == .elegant }
     var headlineKern: CGFloat { self == .elegant ? 2 : 0 }
 
-    var accentSections: Bool { self == .modern || self == .accent || self == .profile || self == .ribbon }
+    var accentSections: Bool {
+        self == .modern || self == .accent || self == .profile || self == .ribbon || self == .timeline || self == .spotlight
+    }
 
     var sectionDecoration: SectionDecoration {
         switch self {
-        case .classic, .modern, .compact, .profile, .elegant: return .rule
+        case .classic, .modern, .compact, .profile, .elegant, .timeline, .executive: return .rule
         case .plain, .accent: return .none
-        case .banner, .sidebar: return .bar
+        case .banner, .sidebar, .spotlight: return .bar
+        case .concise: return .shortRule
         case .ribbon: return .filledBar
         }
     }
@@ -140,7 +154,7 @@ enum ResumeTemplate: String, CaseIterable, Identifiable {
     var uppercaseSections: Bool { self != .plain }
 
     /// A thin rule under the header block (single-column templates).
-    var headerRule: Bool { self == .plain || self == .accent }
+    var headerRule: Bool { self == .plain || self == .accent || self == .concise || self == .executive }
 
     /// A tinted band behind the header, running to the page edges (single-column).
     var headerBand: Bool { self == .banner }
@@ -150,6 +164,7 @@ enum ResumeTemplate: String, CaseIterable, Identifiable {
         case .modern: return 1.2
         case .accent: return 0.5
         case .elegant: return 1.0
+        case .executive: return 1.4
         case .plain: return 0
         default: return 0.6
         }
@@ -158,6 +173,8 @@ enum ResumeTemplate: String, CaseIterable, Identifiable {
     var spacingFactor: CGFloat {
         switch self {
         case .compact: return 0.8
+        case .concise: return 0.78
+        case .executive: return 1.05
         case .plain: return 0.95
         default: return 1.0
         }
