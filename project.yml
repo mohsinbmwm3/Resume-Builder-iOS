@@ -27,6 +27,8 @@ targets:
       # Shown in the feedback screen and used for the "Rate on the App Store" link. Fill in when you have them.
       FEEDBACK_EMAIL: ""
       APP_STORE_ID: ""
+      # Google sign-in. An iOS OAuth client ID from Google Cloud (ends in .apps.googleusercontent.com). Set it locally, not in git.
+      GOOGLE_CLIENT_ID: ""
     info:
       path: ResumeBuilder/Resources/Info.plist
       properties:
@@ -38,6 +40,7 @@ targets:
         AIProxyURL: $(AI_PROXY_URL)
         FeedbackEmail: $(FEEDBACK_EMAIL)
         AppStoreID: $(APP_STORE_ID)
+        GoogleClientID: $(GOOGLE_CLIENT_ID)
         LSRequiresIPhoneOS: true
         UIApplicationSupportsIndirectInputEvents: true
         UIApplicationSceneManifest:

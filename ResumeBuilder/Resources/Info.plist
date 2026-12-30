@@ -24,6 +24,8 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>GoogleClientID</key>
+	<string>$(GOOGLE_CLIENT_ID)</string>
 	<key>FeedbackEmail</key>
 	<string>$(FEEDBACK_EMAIL)</string>
 	<key>LSRequiresIPhoneOS</key>

@@ -194,7 +194,7 @@ enum HostedAI {
     }
 
     static func respond(instructions: String, prompt: String) async throws -> String {
-        var token = KeychainStore.read(tokenAccount)
+        var token = await AccountStore.shared.accessToken() ?? KeychainStore.read(tokenAccount)
         if token == nil { token = try await register() }
 
         let body: [String: Any] = ["instructions": instructions, "prompt": prompt]
@@ -227,7 +227,7 @@ enum HostedAI {
     static func refreshUsage() async -> ServerUsage? {
         guard isConfigured else { return nil }
         do {
-            var token = KeychainStore.read(tokenAccount)
+            var token = await AccountStore.shared.accessToken() ?? KeychainStore.read(tokenAccount)
             if token == nil { token = try await register() }
             var (data, status) = try await send("v1/usage", token: token)
             if status == 401 {
