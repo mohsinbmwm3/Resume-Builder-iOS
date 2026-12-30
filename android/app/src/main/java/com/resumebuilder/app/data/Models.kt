@@ -36,6 +36,30 @@ enum class SectionKind(val raw: String) {
     Summary("summary"), Experience("experience"), Education("education"), Skills("skills"),
     Projects("projects"), Achievements("achievements"), Custom("custom");
 
+    val defaultTitle get() = when (this) {
+        Summary -> "Summary"; Experience -> "Experience"; Education -> "Education"; Skills -> "Skills"
+        Projects -> "Projects"; Achievements -> "Achievements"; Custom -> "Custom"
+    }
+    val headlinePlaceholder get() = when (this) {
+        Summary -> "Summary"; Experience -> "Company"; Education -> "School"; Skills -> "Skill category"
+        Projects -> "Project name"; Achievements -> "Achievement"; Custom -> "Title"
+    }
+    val subheadlinePlaceholder get() = when (this) {
+        Summary -> "Subtitle (optional)"; Experience -> "Job title"; Education -> "Degree or field of study"
+        Skills -> "Note (optional)"; Projects -> "Role or tech stack"; Achievements -> "Context (optional)"
+        Custom -> "Subtitle (optional)"
+    }
+    /** Singular noun used in buttons: "Add position", "Add school"... */
+    val itemNoun get() = when (this) {
+        Summary -> "paragraph"; Experience -> "position"; Education -> "school"; Skills -> "skill group"
+        Projects -> "project"; Achievements -> "achievement"; Custom -> "item"
+    }
+    /** In two-column templates these sections go in the sidebar. */
+    val isSidebarKind get() = this == Skills || this == Education || this == Achievements
+    val bulletsLabel get() = if (this == Skills) "Skills" else "Highlights"
+    val supportsDates get() = this == Experience || this == Education || this == Projects
+    val supportsLocation get() = this == Experience || this == Education
+
     companion object {
         fun from(raw: String) = entries.firstOrNull { it.raw == raw } ?: Custom
     }
