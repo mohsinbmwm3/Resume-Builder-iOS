@@ -3,17 +3,30 @@ Transform: AWS::Serverless-2016-10-31
 Description: Small AI proxy for Resume Builder. Holds the provider key and limits usage per device.
 
 Parameters:
-  UpstreamUrl:
-    Type: String
-    Default: https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
-    Description: Any OpenAI-compatible chat completions endpoint.
-  UpstreamModel:
-    Type: String
-    Default: gemini-3.5-flash-lite
-  UpstreamKey:
+  GeminiApiKey:
     Type: String
     NoEcho: true
-    Description: Your provider API key (for example from aistudio.google.com/apikey).
+    Default: ""
+    Description: Google Gemini key (aistudio.google.com/apikey). Leave empty to turn this provider off.
+  GroqApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Groq key (console.groq.com/keys). Optional backup.
+  OpenRouterApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: OpenRouter key (openrouter.ai/keys). Optional backup using free models.
+  OpenAiApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: OpenAI key. Paid, so only add it as a last-resort backup.
+  ProviderOrder:
+    Type: String
+    Default: gemini,groq,openrouter,openai
+    Description: Which provider to try first, then second, and so on.
   TokenSecret:
     Type: String
     NoEcho: true
@@ -52,16 +65,18 @@ Resources:
       Architectures: [arm64]
       Handler: index.handler
       CodeUri: src/
-      Timeout: 30
+      Timeout: 40
       MemorySize: 256
       # Caps simultaneous runs, which also caps worst-case cost.
       ReservedConcurrentExecutions: 5
       Environment:
         Variables:
           TABLE_NAME: !Ref UsageTable
-          UPSTREAM_URL: !Ref UpstreamUrl
-          UPSTREAM_MODEL: !Ref UpstreamModel
-          UPSTREAM_KEY: !Ref UpstreamKey
+          GEMINI_API_KEY: !Ref GeminiApiKey
+          GROQ_API_KEY: !Ref GroqApiKey
+          OPENROUTER_API_KEY: !Ref OpenRouterApiKey
+          OPENAI_API_KEY: !Ref OpenAiApiKey
+          PROVIDER_ORDER: !Ref ProviderOrder
           TOKEN_SECRET: !Ref TokenSecret
           PER_DEVICE_DAILY: !Ref PerDeviceDaily
           GLOBAL_DAILY: !Ref GlobalDaily

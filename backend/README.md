@@ -30,7 +30,7 @@ npm test                       # 9 tests, no AWS needed
 sam build
 sam deploy --guided \
   --parameter-overrides \
-    UpstreamKey=YOUR_GEMINI_KEY \
+    GeminiApiKey=YOUR_GEMINI_KEY GroqApiKey=YOUR_GROQ_KEY \
     TokenSecret=$(openssl rand -hex 32)
 ```
 
@@ -57,9 +57,24 @@ curl -s -X POST $URL/v1/chat -H "authorization: Bearer $TOKEN" \
   -d '{"instructions":"Be brief.","prompt":"Say hello."}'
 ```
 
+## Several providers with automatic failover
+
+Add a key for each provider you want. The proxy tries them in `PROVIDER_ORDER` and moves to the next one when a provider is rate limited (429), unreachable, rejects its key, or reaches its own daily budget.
+
+| Provider | Key variable | Default model | Default daily budget |
+| --- | --- | --- | --- |
+| Gemini | `GEMINI_API_KEY` | `gemini-3.5-flash-lite` | 1000 |
+| Groq | `GROQ_API_KEY` | `openai/gpt-oss-120b` | 1000 |
+| OpenRouter | `OPENROUTER_API_KEY` | `openrouter/free` | 150 |
+| OpenAI (paid) | `OPENAI_API_KEY` | `gpt-4o-mini` | 300 |
+
+Model names change often. If the logs show `failed: 404` for a provider, set `<NAME>_MODEL` in the Lambda environment variables to a current model from that provider's docs. No redeploy is needed.
+
+Per provider you can also set `<NAME>_MODEL`, `<NAME>_URL` and `<NAME>_DAILY` (for example `GROQ_MODEL`). Set budgets just under each provider's real free quota. A provider with no key is skipped. The older `UPSTREAM_*` variables still work as a single provider.
+
 ## Switch provider or model
 
-Change `UpstreamUrl` and `UpstreamModel` (any OpenAI-compatible endpoint, such as Groq) and redeploy. The app needs no update.
+Change `<NAME>_MODEL` (or `PROVIDER_ORDER`) in the Lambda environment variables. The app needs no update.
 
 ## Honest limits
 
