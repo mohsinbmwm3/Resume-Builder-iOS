@@ -15,6 +15,7 @@ struct RootView: View {
     @State private var showImporter = false
     @State private var showAISettings = false
     @State private var showStorage = false
+    @State private var showAccount = false
     @State private var support: SupportSheet?
     @State private var showTour = false
     @State private var backupURL: URL?
@@ -53,6 +54,9 @@ struct RootView: View {
                                 Label("Restore from backup", systemImage: "square.and.arrow.down")
                             }
                             Divider()
+                            Button { showAccount = true } label: {
+                                Label("Account", systemImage: "person.crop.circle")
+                            }
                             Button { showAISettings = true } label: {
                                 Label("AI settings", systemImage: "sparkles")
                             }
@@ -89,6 +93,7 @@ struct RootView: View {
                                               message: $backupMessage, onImport: importBackup))
                 .sheet(isPresented: $showAISettings) { AISettingsView() }
                 .sheet(isPresented: $showStorage) { StorageView() }
+                .sheet(isPresented: $showAccount) { AccountSheet() }
                 .modifier(SupportPresentations(support: $support, showTour: $showTour))
                 .sheet(isPresented: $showNewSheet) {
                     NewResumeSheet(onCreate: { starter, template in
