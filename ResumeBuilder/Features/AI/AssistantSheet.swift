@@ -223,7 +223,8 @@ private struct AssistantChat: View {
                 let reply = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
                 messages.append(ChatMessage(role: .assistant, text: reply.isEmpty ? "Done." : reply))
             } catch {
-                messages.append(ChatMessage(role: .assistant, text: "I couldn't do that one. Try rephrasing it, or make the change by hand."))
+                print("Assistant error: \(error)")
+                messages.append(ChatMessage(role: .assistant, text: "I couldn't do that one. Try rephrasing it, or make the change by hand.\n\nDetails: \(error.localizedDescription)"))
             }
             changeCount = actions.changes.count
             isWorking = false
