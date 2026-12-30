@@ -1,6 +1,8 @@
 package com.resumebuilder.app.net
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -40,6 +42,10 @@ object Http {
         val verb = method ?: if (json == null) "GET" else "POST"
         b.method(verb, if (verb == "GET") null else (json ?: "").toRequestBody(jsonType))
         if (verb != "GET") b.header("Content-Type", "application/json")
-        client.newCall(b.build()).await().use { r -> return HttpResult(r.code, r.body?.string().orEmpty()) }
+        val request = b.build()
+        // Reading the body is blocking, so always do it off the main thread, whoever called.
+        return withContext(Dispatchers.IO) {
+            client.newCall(request).await().use { r -> HttpResult(r.code, r.body?.string().orEmpty()) }
+        }
     }
 }
