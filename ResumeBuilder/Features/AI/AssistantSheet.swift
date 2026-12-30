@@ -26,7 +26,7 @@ struct AssistantSheet: View {
     @ViewBuilder
     private var content: some View {
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), OnDeviceAI.isAvailable {
+        if #available(iOS 26.0, *), OnDeviceAI.deviceAvailable {
             AssistantChat(resume: resume, context: context)
         } else {
             unavailable
@@ -40,8 +40,10 @@ struct AssistantSheet: View {
         VStack(spacing: 12) {
             Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(Color.appAccent)
             Text("Assistant isn't available").font(.headline)
-            if case .unavailable(let why) = OnDeviceAI.status {
-                Text(why).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text("The assistant changes your resume directly, so it needs Apple's on-device model. Writing help, voice input and cover letters also work with a free cloud key in AI settings.")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if case .unavailable(let why) = OnDeviceAI.deviceStatus {
+                Text(why).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
         }
         .padding(32)

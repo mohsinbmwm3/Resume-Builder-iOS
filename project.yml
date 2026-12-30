@@ -22,6 +22,8 @@ targets:
       SWIFT_VERSION: "5.9"
       IPHONEOS_DEPLOYMENT_TARGET: "17.0"
       TARGETED_DEVICE_FAMILY: "1,2" # iPhone and iPad
+      # Address of your deployed AI proxy (see backend/README.md). Leave empty to hide hosted AI.
+      AI_PROXY_URL: ""
     info:
       path: ResumeBuilder/Resources/Info.plist
       properties:
@@ -30,6 +32,7 @@ targets:
         NSPhotoLibraryUsageDescription: Choose a profile photo for your resume.
         NSMicrophoneUsageDescription: Speak your experience instead of typing it.
         NSSpeechRecognitionUsageDescription: Turn what you say into text for your resume.
+        AIProxyURL: $(AI_PROXY_URL)
         LSRequiresIPhoneOS: true
         UIApplicationSupportsIndirectInputEvents: true
         UIApplicationSceneManifest:

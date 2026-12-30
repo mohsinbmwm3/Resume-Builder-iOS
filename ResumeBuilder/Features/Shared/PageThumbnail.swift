@@ -1,4 +1,5 @@
 import SwiftUI
+import PDFKit
 
 /// A small picture of page 1, rendered from the real PDF so every template looks exactly right.
 /// Images render in the background and are cached, so scrolling stays smooth.
@@ -36,6 +37,39 @@ struct PageThumbnail: View {
             }.value
             loaded = result
         }
+    }
+}
+
+/// Thumbnail for a free-form resume. Rendered on the main actor because it reads the model;
+/// only redone when the resume changes.
+struct FreeformThumbnail: View {
+    let resume: Resume
+    @State private var image: UIImage?
+
+    var body: some View {
+        let size = ResumeStyle(theme: resume.theme).pageFormat.size
+        ZStack {
+            Color.white
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+            }
+        }
+        .aspectRatio(size.width / size.height, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .stroke(Color.primary.opacity(0.12), lineWidth: 0.5)
+        )
+        .accessibilityHidden(true)
+        .task(id: resume.updatedAt) { render(size: size) }
+    }
+
+    private func render(size: CGSize) {
+        guard !resume.isDeleted, resume.modelContext != nil,
+              let data = try? PDFExport.makePDF(resume: resume),
+              let page = PDFDocument(data: data)?.page(at: 0) else { return }
+        let width: CGFloat = 520
+        image = page.thumbnail(of: CGSize(width: width, height: width * size.height / size.width), for: .mediaBox)
     }
 }
 

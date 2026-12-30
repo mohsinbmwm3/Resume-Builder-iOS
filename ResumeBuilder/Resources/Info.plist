@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>AIProxyURL</key>
+	<string>$(AI_PROXY_URL)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -24,10 +26,10 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a profile photo for your resume.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a profile photo for your resume.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Speak your experience instead of typing it.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a profile photo for your resume.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Turn what you say into text for your resume.</string>
 	<key>UIApplicationSceneManifest</key>

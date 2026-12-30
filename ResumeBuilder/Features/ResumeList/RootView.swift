@@ -12,6 +12,10 @@ struct RootView: View {
     @State private var renaming: Resume?
     @State private var renameText = ""
     @State private var deleting: Resume?
+    @State private var showImporter = false
+    @State private var showAISettings = false
+    @State private var backupURL: URL?
+    @State private var backupMessage: String?
 
     private var filtered: [Resume] {
         let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -37,6 +41,24 @@ struct RootView: View {
                         .accessibilityLabel("Appearance")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button { exportBackup(resumes, name: "Resume Builder backup") } label: {
+                                Label("Back up all resumes", systemImage: "square.and.arrow.up")
+                            }
+                            .disabled(resumes.isEmpty)
+                            Button { showImporter = true } label: {
+                                Label("Restore from backup", systemImage: "square.and.arrow.down")
+                            }
+                            Divider()
+                            Button { showAISettings = true } label: {
+                                Label("AI settings", systemImage: "sparkles")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                        }
+                        .accessibilityLabel("Backup")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button { showNewSheet = true } label: {
                             Image(systemName: "plus")
                         }
@@ -47,6 +69,9 @@ struct RootView: View {
                 .navigationDestination(for: Resume.self) { resume in
                     ModeSwitcherView(resume: resume)
                 }
+                .modifier(BackupPresentations(showImporter: $showImporter, shareURL: $backupURL,
+                                              message: $backupMessage, onImport: importBackup))
+                .sheet(isPresented: $showAISettings) { AISettingsView() }
                 .sheet(isPresented: $showNewSheet) {
                     NewResumeSheet(onCreate: { useSample, template in
                         create(useSample: useSample, template: template)
@@ -108,6 +133,7 @@ struct RootView: View {
                         .contextMenu {
                             Button { beginRename(resume) } label: { Label("Rename", systemImage: "pencil") }
                             Button { duplicate(resume) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                            Button { exportBackup([resume], name: resume.title) } label: { Label("Export as JSON", systemImage: "curlybraces") }
                             Divider()
                             Button(role: .destructive) { deleting = resume } label: { Label("Delete", systemImage: "trash") }
                         }
@@ -154,6 +180,24 @@ struct RootView: View {
         copy.photoData = source.photoData
         copy.renumber()
         insert(copy)
+    }
+
+    private func exportBackup(_ list: [Resume], name: String) {
+        do {
+            backupURL = try BackupFiles.write(list, name: name)
+        } catch {
+            backupMessage = "I couldn't create the backup file."
+        }
+    }
+
+    private func importBackup(_ url: URL) {
+        do {
+            let imported = try BackupFiles.read(url)
+            for resume in imported { insert(resume) }
+            backupMessage = imported.count == 1 ? "Restored 1 resume." : "Restored \(imported.count) resumes."
+        } catch {
+            backupMessage = error.localizedDescription
+        }
     }
 
     private func beginRename(_ resume: Resume) {
@@ -208,8 +252,14 @@ private struct ResumeCard: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
-            PageThumbnail(document: ResumeDocument(resume: resume), style: ResumeStyle(theme: resume.theme))
-                .shadow(color: .black.opacity(0.14), radius: 6, y: 3)
+            Group {
+                if resume.layoutMode == .freeform {
+                    FreeformThumbnail(resume: resume)
+                } else {
+                    PageThumbnail(document: ResumeDocument(resume: resume), style: ResumeStyle(theme: resume.theme))
+                }
+            }
+            .shadow(color: .black.opacity(0.14), radius: 6, y: 3)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(resume.title)

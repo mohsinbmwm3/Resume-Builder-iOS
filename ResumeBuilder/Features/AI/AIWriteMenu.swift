@@ -10,6 +10,7 @@ struct AIWriteMenu: View {
 
     @State private var job: Job?
     @State private var showUnavailable = false
+    @State private var showSettings = false
 
     struct Job: Identifiable {
         let id = UUID()
@@ -41,7 +42,9 @@ struct AIWriteMenu: View {
                 text = newText
             }
         }
+        .sheet(isPresented: $showSettings) { AISettingsView() }
         .alert("AI isn't available", isPresented: $showUnavailable) {
+            Button("AI settings") { showSettings = true }
             Button("OK", role: .cancel) {}
         } message: {
             if case .unavailable(let why) = OnDeviceAI.status { Text(why) }

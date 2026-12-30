@@ -21,12 +21,32 @@ enum OnDeviceAI {
             switch self {
             case .unavailable(let why): return why
             case .failed(let detail):
-                return "The on-device model couldn't finish that. Try rephrasing or try again.\n\nDetails: \(detail)"
+                return "The AI couldn't finish that. Try rephrasing or try again.\n\nDetails: \(detail)"
             }
         }
     }
 
+    /// Whether any AI backend can answer: Apple's on-device model, or a cloud model the user set up,
+    /// depending on the chosen mode.
     static var status: Status {
+        let mode = AISettings.mode
+        let deviceOK = deviceStatus == .available
+        if mode != .cloudOnly, deviceOK { return .available }
+        if mode != .onDeviceOnly, CloudAI.isConfigured { return .available }
+
+        if mode == .cloudOnly { return .unavailable("Add a free API key in AI settings to use cloud AI.") }
+        if case .unavailable(let why) = deviceStatus {
+            return mode == .onDeviceOnly
+                ? .unavailable(why)
+                : .unavailable(why + " You can also add a free cloud key in AI settings.")
+        }
+        return .unavailable("AI isn't available right now.")
+    }
+
+    /// Apple's on-device model only.
+    static var deviceAvailable: Bool { deviceStatus == .available }
+
+    static var deviceStatus: Status {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
@@ -191,10 +211,31 @@ enum OnDeviceAI {
 
     // MARK: - Core call
 
+    /// Routes to the right backend. On-device first in Automatic mode; if it fails or isn't
+    /// supported, uses the cloud model when the user has set one up.
     static func respond(instructions: String, prompt: String) async throws -> String {
+        let mode = AISettings.mode
+        let cloudOK = mode != .onDeviceOnly && CloudAI.isConfigured
+
+        if mode != .cloudOnly, deviceAvailable {
+            do {
+                return try await deviceRespond(instructions: instructions, prompt: prompt)
+            } catch {
+                guard cloudOK else { throw error }
+                // Fall through to the cloud model.
+            }
+        }
+        if cloudOK {
+            return try await CloudAI.respond(instructions: instructions, prompt: prompt)
+        }
+        if case .unavailable(let why) = status { throw AIError.unavailable(why) }
+        throw AIError.failed("No AI backend is available.")
+    }
+
+    private static func deviceRespond(instructions: String, prompt: String) async throws -> String {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
-            if case .unavailable(let why) = status { throw AIError.unavailable(why) }
+            if case .unavailable(let why) = deviceStatus { throw AIError.unavailable(why) }
             do {
                 let session = LanguageModelSession(instructions: instructions)
                 let response = try await session.respond(to: prompt)
@@ -205,7 +246,7 @@ enum OnDeviceAI {
             }
         }
         #endif
-        if case .unavailable(let why) = status { throw AIError.unavailable(why) }
+        if case .unavailable(let why) = deviceStatus { throw AIError.unavailable(why) }
         throw AIError.failed("Foundation Models isn't available in this build.")
     }
 }
