@@ -26,6 +26,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.resumebuilder.app.AppContainer
+import com.resumebuilder.app.ui.account.AccountScreen
+import com.resumebuilder.app.ui.account.SyncToolbar
 import com.resumebuilder.app.ui.ai.AiSettingsScreen
 import com.resumebuilder.app.ui.ats.AtsCheckScreen
 import com.resumebuilder.app.ui.scan.ScanScreen
@@ -55,6 +57,7 @@ enum class MainTab(val label: String, val icon: ImageVector) {
 object Routes {
     const val Home = "home"
     const val AiSettings = "ai-settings"
+    const val Account = "account"
     const val Editor = "resume/{id}"
     fun editor(id: UUID) = "resume/$id"
 }
@@ -64,7 +67,8 @@ object Routes {
 fun AppRoot(container: AppContainer) {
     val nav = rememberNavController()
     NavHost(nav, startDestination = Routes.Home) {
-        composable(Routes.Home) { Home(container, onOpenResume = { nav.navigate(Routes.editor(it)) }, onOpenAiSettings = { nav.navigate(Routes.AiSettings) }) }
+        composable(Routes.Home) { Home(container, onOpenResume = { nav.navigate(Routes.editor(it)) }, onOpenAiSettings = { nav.navigate(Routes.AiSettings) }, onOpenAccount = { nav.navigate(Routes.Account) }) }
+        composable(Routes.Account) { AccountScreen(container) { nav.popBackStack() } }
         composable(Routes.AiSettings) { AiSettingsScreen(container) { nav.popBackStack() } }
         composable(Routes.Editor) { entry ->
             val id = UUID.fromString(entry.arguments?.getString("id"))
@@ -76,7 +80,8 @@ fun AppRoot(container: AppContainer) {
 }
 
 @Composable
-private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAiSettings: () -> Unit) {
+private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAiSettings: () -> Unit, onOpenAccount: () -> Unit) {
+    val sync: @Composable () -> Unit = { SyncToolbar(container, onOpenAccount) }
     var tab by rememberSaveable { mutableStateOf(MainTab.Resumes) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -93,12 +98,12 @@ private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAi
             LocalJobCheck provides { resume, jd, onClose -> AtsCheckScreen(resume, jd, onClose) }
         ) { Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
-                MainTab.Resumes -> ResumeListScreen(container, onOpenResume, extraMenu = listOf("AI settings" to onOpenAiSettings))
+                MainTab.Resumes -> ResumeListScreen(container, onOpenResume, extraMenu = listOf("Account" to onOpenAccount, "AI settings" to onOpenAiSettings), trailing = sync)
                 MainTab.Career -> CareerScreen(container, CareerExtras(
                     tailor = { close, created -> TailorScreen(container, close, created) },
-                    journal = { close -> JournalScreen(container, close) }), onOpenResume = onOpenResume)
-                MainTab.CoverLetters -> androidx.compose.runtime.CompositionLocalProvider(LocalLetterDrafter provides aiLetterDrafter(container)) { CoverLettersScreen(container) }
-                MainTab.Applications -> ApplicationsScreen(container)
+                    journal = { close -> JournalScreen(container, close) }), trailing = sync, onOpenResume = onOpenResume)
+                MainTab.CoverLetters -> androidx.compose.runtime.CompositionLocalProvider(LocalLetterDrafter provides aiLetterDrafter(container)) { CoverLettersScreen(container, sync) }
+                MainTab.Applications -> ApplicationsScreen(container, sync)
             }
         } }
     }

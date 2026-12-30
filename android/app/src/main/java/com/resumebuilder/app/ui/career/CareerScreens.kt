@@ -124,7 +124,8 @@ private fun CareerHome(container: AppContainer, trailing: @Composable () -> Unit
             }, "Career options")
         }
     }) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        com.resumebuilder.app.ui.account.SyncRefreshBox(container, Modifier.fillMaxSize().padding(padding)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (profile != null) {
                 if (isEmpty) item {
@@ -169,6 +170,7 @@ private fun CareerHome(container: AppContainer, trailing: @Composable () -> Unit
                     }
                 }
             }
+        }
         }
     }
 

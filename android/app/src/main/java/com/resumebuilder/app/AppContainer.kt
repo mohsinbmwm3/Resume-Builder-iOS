@@ -5,7 +5,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import com.resumebuilder.app.data.AppDatabase
+import com.resumebuilder.app.account.AccountStore
 import com.resumebuilder.app.ai.AiClient
+import com.resumebuilder.app.sync.SyncEngine
 import com.resumebuilder.app.data.Prefs
 import com.resumebuilder.app.data.SecureStore
 import com.resumebuilder.app.data.Repository
@@ -20,8 +22,8 @@ class AppContainer(val context: Context) {
     val repo = Repository(database.docs())
     val secure = SecureStore(context)
 
-    /** Set by the account feature so AI calls and sync use the signed-in user's token. */
-    @Volatile var accessTokenProvider: suspend () -> String? = { null }
-
-    val ai = AiClient(prefs, secure) { accessTokenProvider() }
+    /** Signed-in users get a larger daily AI allowance, so AI calls use the account token when there is one. */
+    val ai: AiClient = AiClient(prefs, secure) { account.accessToken() }
+    val account: AccountStore = AccountStore(secure, ai) { userId -> sync.forget(userId) }
+    val sync: SyncEngine = SyncEngine(repo, account, prefs)
 }

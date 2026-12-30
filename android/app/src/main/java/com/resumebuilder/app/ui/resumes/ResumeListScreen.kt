@@ -128,7 +128,7 @@ fun ResumeListScreen(container: AppContainer, onOpen: (UUID) -> Unit, extraMenu:
         },
         floatingActionButton = { FloatingActionButton({ showNew = true }) { Icon(Icons.Default.Add, "New resume") } }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        com.resumebuilder.app.ui.account.SyncRefreshBox(container, Modifier.fillMaxSize().padding(padding)) {
             when {
                 resumes.isEmpty() -> EmptyState(Icons.Outlined.Description, "No resumes yet",
                     "Create your first resume, or start from a sample to see how it looks.") {
