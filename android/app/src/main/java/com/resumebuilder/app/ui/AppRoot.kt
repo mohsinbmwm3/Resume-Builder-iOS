@@ -110,7 +110,8 @@ fun AppRoot(container: AppContainer) {
         composable(Routes.Account) { AccountScreen(container) { nav.popBackStack() } }
         composable(Routes.AiSettings) { AiSettingsScreen(container) { nav.popBackStack() } }
         composable(Routes.Editor) { entry ->
-            val id = UUID.fromString(entry.arguments?.getString("id"))
+            val id = runCatching { UUID.fromString(entry.arguments?.getString("id")) }.getOrNull()
+            if (id == null) { androidx.compose.runtime.LaunchedEffect(Unit) { nav.popBackStack() }; return@composable }
             androidx.compose.runtime.CompositionLocalProvider(LocalEditorAddOns provides aiEditorAddOns(container) { nav.navigate(Routes.AiSettings) }) {
                 EditorScreen(container, id, onBack = { nav.popBackStack() })
             }

@@ -134,6 +134,8 @@ class SyncEngine(private val repo: Repository, private val account: AccountStore
             if (!page.hasMore) break
         }
         finish(r)
+        state.saveLedger(r.ledger, userId)
+        state.setCursor(newest, userId)
 
         // 2. Push what changed here.
         val docs = localDocs()

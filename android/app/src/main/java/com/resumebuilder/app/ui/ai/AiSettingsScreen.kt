@@ -45,7 +45,6 @@ fun AiSettingsScreen(container: AppContainer, onBack: () -> Unit) {
     var provider by remember { mutableStateOf(ai.provider) }
     var key by remember(provider) { mutableStateOf(ai.key(provider)) }
     var model by remember(provider) { mutableStateOf(ai.model(provider)) }
-    var proxy by remember { mutableStateOf(ai.proxyOverride) }
     var testResult by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
 
@@ -84,11 +83,6 @@ fun AiSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     scope.launch { testResult = ai.test(); testing = false }
                 }, enabled = !testing && ai.isConfigured)
                 testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            }
-            CardSection("Server address") {
-                Field(proxy, { proxy = it; ai.proxyOverride = it }, "Backend address (optional)", placeholder = "https://…",
-                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri)
-                Text("Leave blank to use the address this build was made with.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             CardSection("Privacy") {
                 Text("Cloud AI sends the text you are working on, such as a bullet, your summary or resume details for a cover letter, to the provider you pick. With your own key, the key is stored encrypted on this phone. With the hosted option, the app's server forwards your text to its AI provider and keeps only anonymous usage counts, not your text. The app sends nothing to the cloud unless you use an AI feature. Free tiers can use your text to improve their models, so check the provider's terms.",

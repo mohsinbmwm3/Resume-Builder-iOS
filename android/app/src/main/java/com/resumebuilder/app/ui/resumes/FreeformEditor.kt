@@ -103,7 +103,7 @@ fun FreeformEditor(resume: Resume, onChange: ((Resume) -> Resume) -> Unit) {
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@rememberLauncherForActivityResult
+        val raw = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() ?: return@rememberLauncherForActivityResult
         val data = FreeformText.prepareImage(raw) ?: return@rememberLauncherForActivityResult
         val bmp = BitmapFactory.decodeByteArray(data, 0, data.size) ?: return@rememberLauncherForActivityResult
         val w = 140.0

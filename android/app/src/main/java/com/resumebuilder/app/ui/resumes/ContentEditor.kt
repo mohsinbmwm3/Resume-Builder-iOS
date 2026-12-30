@@ -167,8 +167,8 @@ private fun PhotoCard(resume: Resume, onChange: ((Resume) -> Resume) -> Unit) {
     val context = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            val prepared = bytes?.let { PhotoImport.prepare(it) }
+            val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            val prepared = runCatching { bytes?.let { PhotoImport.prepare(it) } }.getOrNull()
             if (prepared != null) onChange { it.copy(photo = prepared) }
         }
     }
