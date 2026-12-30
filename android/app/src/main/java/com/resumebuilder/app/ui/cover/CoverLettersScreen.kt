@@ -1,5 +1,6 @@
 package com.resumebuilder.app.ui.cover
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -151,7 +152,7 @@ private fun NewLetterSheet(container: AppContainer, resumes: List<Resume>, onDis
         androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
             Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { ScreenBar("New cover letter", onDismiss) },
                 bottomBar = {
-                    if (resume != null) androidx.compose.material3.Surface(tonalElevation = 3.dp) {
+                    if (resume != null) androidx.compose.material3.Surface(tonalElevation = 3.dp, modifier = androidx.compose.ui.Modifier.navigationBarsPadding()) {
                         Box(Modifier.padding(16.dp)) {
                             PrimaryButton(if (working) "Writing…" else "Create letter", {
                                 working = true

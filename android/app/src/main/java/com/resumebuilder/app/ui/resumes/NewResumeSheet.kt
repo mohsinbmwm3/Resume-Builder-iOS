@@ -1,5 +1,6 @@
 package com.resumebuilder.app.ui.resumes
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,7 +66,7 @@ fun NewResumeSheet(onDismiss: () -> Unit, onCreate: (ResumeStarter?, ResumeTempl
                 containerColor = MaterialTheme.colorScheme.background,
                 topBar = { ScreenBar("New resume", onDismiss) },
                 bottomBar = {
-                    androidx.compose.material3.Surface(tonalElevation = 3.dp) {
+                    androidx.compose.material3.Surface(tonalElevation = 3.dp, modifier = androidx.compose.ui.Modifier.navigationBarsPadding()) {
                         PrimaryButton("Create resume", { onCreate(if (useSample) StarterLibrary.starter(starterId) else null, template) },
                             Modifier.padding(16.dp))
                     }
