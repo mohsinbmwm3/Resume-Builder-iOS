@@ -97,18 +97,18 @@ fun SettingsScreen(container: AppContainer, onOpenAi: () -> Unit, onOpenAccount:
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { ScreenBar("Settings", onBack) }) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            CardSection("Appearance") {
+            CardSection("Appearance", outside = true) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppearanceMode.entries.forEach { m ->
                         FilterChip(mode == m, { container.prefs.setAppearance(m) }, label = { Text(m.label) })
                     }
                 }
             }
-            CardSection("Account and AI") {
+            CardSection("Account and AI", outside = true) {
                 SoftButton("Account and sync", onOpenAccount, Modifier.fillMaxWidth())
                 SoftButton("AI settings", onOpenAi, Modifier.fillMaxWidth())
             }
-            CardSection("Storage on this phone") {
+            CardSection("Storage on this phone", outside = true) {
                 StorageRow("Resumes", counts[Collection.Resume])
                 StorageRow("Cover letters", counts[Collection.CoverLetter])
                 StorageRow("Job applications", counts[Collection.Application])
@@ -119,7 +119,7 @@ fun SettingsScreen(container: AppContainer, onOpenAi: () -> Unit, onOpenAccount:
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SoftButton("Delete all data on this phone…", { confirmClear = true }, Modifier.fillMaxWidth())
             }
-            CardSection("Help") {
+            CardSection("Help", outside = true) {
                 SoftButton("Welcome tour", onShowTour, Modifier.fillMaxWidth())
                 SoftButton("Send feedback", { sendFeedback(context) }, Modifier.fillMaxWidth())
                 SoftButton("Rate the app", { context.activity()?.let(::requestReview) }, Modifier.fillMaxWidth())

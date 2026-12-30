@@ -3,6 +3,8 @@
 package com.resumebuilder.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -70,21 +72,40 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.resumebuilder.app.ui.theme.Brand
 
 @Composable
-fun CardSection(title: String, icon: ImageVector? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(0.dp)
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+fun CardSection(title: String, icon: ImageVector? = null, modifier: Modifier = Modifier, outside: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (outside) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp))
+        }
+        Card(
+            Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(0.dp)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (!outside) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                    }
+                }
+                content()
             }
-            content()
         }
     }
+}
+
+/** Gives a button the iPhone's quick press-down feel. */
+@Composable
+fun pressScaleSource(): Pair<androidx.compose.foundation.interaction.MutableInteractionSource, Modifier> {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed) 0.96f else 1f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 600f), label = "press")
+    return source to Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
 }
 
 /** The iPhone app's field: a small caption above a soft filled box, no outline. */
@@ -147,7 +168,8 @@ fun SliderRow(title: String, valueText: String, value: Double, range: ClosedFloa
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
-    Button(onClick, modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+    val (src, press) = pressScaleSource()
+    Button(onClick, modifier.fillMaxWidth().then(press).heightIn(min = 50.dp), enabled = enabled, interactionSource = src, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
             disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)),
         elevation = null) {
@@ -160,7 +182,8 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 @Composable
 fun SoftButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
     val accent = MaterialTheme.colorScheme.primary
-    Button(onClick, modifier.heightIn(min = 42.dp), enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    val (src, press) = pressScaleSource()
+    Button(onClick, modifier.then(press).heightIn(min = 42.dp), enabled = enabled, interactionSource = src, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = 0.12f), contentColor = accent,
             disabledContainerColor = accent.copy(alpha = 0.06f), disabledContentColor = accent.copy(alpha = 0.4f)),
         elevation = null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {

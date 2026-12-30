@@ -136,14 +136,14 @@ fun AccountScreen(container: AppContainer, onBack: () -> Unit) {
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val u = user
             if (u == null) {
-                CardSection("Not signed in") {
+                CardSection("Not signed in", outside = true) {
                     Text("Sign in to keep your profile and resumes safe, sync them between your devices, and get more free AI every day. Everything keeps working without an account.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     SoftButton("Sign in", { showSignIn = true }, Modifier.fillMaxWidth())
                 }
                 return@Column
             }
-            CardSection("Signed in") {
+            CardSection("Signed in", outside = true) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
                         Text(u.initials, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
@@ -152,7 +152,7 @@ fun AccountScreen(container: AppContainer, onBack: () -> Unit) {
                 }
                 Text("Signed in with Google", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
-            CardSection("Sync") {
+            CardSection("Sync", outside = true) {
                 if (last == 0L) Text("Your data isn't backed up yet. Tap Sync now to back it up and bring in anything from your other devices.", style = MaterialTheme.typography.bodyMedium)
                 else Text("Last synced ${android.text.format.DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)}")
                 if (pending > 0) Text("Waiting to sync: $pending", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -162,14 +162,14 @@ fun AccountScreen(container: AppContainer, onBack: () -> Unit) {
                     Modifier.fillMaxWidth(), enabled = status !is SyncEngine.Status.Syncing)
             }
             usage?.let { uu ->
-                CardSection("AI usage") {
+                CardSection("AI usage", outside = true) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Free AI today"); Text("${uu.used} of ${uu.limit}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     if (uu.limit > 0) LinearProgressIndicator(progress = { (uu.used.toFloat() / uu.limit).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("All time"); Text("${uu.lifetime} ${if (uu.lifetime == 1) "use" else "uses"}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Text("Your daily allowance resets at midnight UTC.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            CardSection("Account") {
+            CardSection("Account", outside = true) {
                 SoftButton("Sign out", { scope.launch { account.signOut() } }, Modifier.fillMaxWidth())
                 TextButton({ confirmDelete = true }) { Text("Delete account…", color = MaterialTheme.colorScheme.error) }
                 Text("Signing out keeps everything on this device. Deleting your account removes what we store on our server.",

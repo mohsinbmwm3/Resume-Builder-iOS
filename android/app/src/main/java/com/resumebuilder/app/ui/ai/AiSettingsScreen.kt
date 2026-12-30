@@ -52,7 +52,7 @@ fun AiSettingsScreen(container: AppContainer, onBack: () -> Unit) {
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { ScreenBar("AI settings", onBack) }) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            CardSection("Your AI use") {
+            CardSection("Your AI use", outside = true) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Today on this phone"); Text(ai.todayCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("All time"); Text(ai.lifetime.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 usage?.let { u ->
@@ -63,7 +63,7 @@ fun AiSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                 Text("Counts stay on this phone. The free cloud allowance is shared fairly: each phone gets a daily amount, and a request that gets no answer isn't counted.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            CardSection("Free cloud AI") {
+            CardSection("Free cloud AI", outside = true) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     selectable.forEach { p ->
                         FilterChip(provider == p, { provider = p; ai.provider = p; testResult = null }, { Text(p.title) })
@@ -84,7 +84,7 @@ fun AiSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                 }, enabled = !testing && ai.isConfigured)
                 testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
-            CardSection("Privacy") {
+            CardSection("Privacy", outside = true) {
                 Text("Cloud AI sends the text you are working on, such as a bullet, your summary or resume details for a cover letter, to the provider you pick. With your own key, the key is stored encrypted on this phone. With the hosted option, the app's server forwards your text to its AI provider and keeps only anonymous usage counts, not your text. The app sends nothing to the cloud unless you use an AI feature. Free tiers can use your text to improve their models, so check the provider's terms.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

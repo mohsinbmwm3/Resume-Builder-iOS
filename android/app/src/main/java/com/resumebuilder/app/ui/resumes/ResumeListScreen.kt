@@ -134,7 +134,7 @@ fun ResumeListScreen(container: AppContainer, onOpen: (UUID) -> Unit, extraMenu:
                 else -> LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                     items(filtered, key = { it.id.toString() }) { r ->
-                        ResumeCard(r, onOpen = { onOpen(r.id) },
+                        ResumeCard(r, Modifier.animateItem(), onOpen = { onOpen(r.id) },
                             onRename = { renaming = r },
                             onDuplicate = { scope.launch { repo.save(duplicate(r)) } },
                             onExport = { pendingExport = listOf(r); exportLauncher.launch("${r.title}.json") },
@@ -184,9 +184,9 @@ fun ResumeListScreen(container: AppContainer, onOpen: (UUID) -> Unit, extraMenu:
 private fun duplicate(source: Resume) = source.copy(id = newId(), title = source.title + " copy", updatedAt = java.time.Instant.now())
 
 @Composable
-private fun ResumeCard(r: Resume, onOpen: () -> Unit, onRename: () -> Unit, onDuplicate: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
+private fun ResumeCard(r: Resume, modifier: Modifier = Modifier, onOpen: () -> Unit, onRename: () -> Unit, onDuplicate: () -> Unit, onExport: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         Column(Modifier.clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.shadow(6.dp, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))) {
                 if (r.isFreeform) FreeformThumbnail(r, Modifier.fillMaxWidth())
