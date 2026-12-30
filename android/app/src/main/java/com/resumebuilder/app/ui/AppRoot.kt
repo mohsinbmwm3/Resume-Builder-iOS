@@ -94,6 +94,9 @@ fun AppRoot(container: AppContainer) {
         return
     }
     val slide = tween<androidx.compose.ui.unit.IntOffset>(350, easing = FastOutSlowInEasing)
+    val overlay = androidx.compose.runtime.remember { com.resumebuilder.app.ui.components.OverlayHost() }
+    androidx.compose.runtime.CompositionLocalProvider(com.resumebuilder.app.ui.components.LocalOverlayHost provides overlay) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
     NavHost(nav, startDestination = Routes.Home,
         // Screens slide in from the right and the one underneath moves left a little, like UINavigationController.
         enterTransition = { slideInHorizontally(slide) { it } },
@@ -115,6 +118,9 @@ fun AppRoot(container: AppContainer) {
             androidx.compose.runtime.CompositionLocalProvider(LocalEditorAddOns provides aiEditorAddOns(container) { nav.navigate(Routes.AiSettings) }) {
                 EditorScreen(container, id, onBack = { nav.popBackStack() })
             }
+        }
+    }
+            overlay.content?.invoke()
         }
     }
 }

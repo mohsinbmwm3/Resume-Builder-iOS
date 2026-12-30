@@ -392,23 +392,24 @@ private fun Modifier.androidx_combined(onClick: () -> Unit, onLongClick: (() -> 
 
 @Suppress("unused") private val keepBrand = Brand.Spacing
 
-/** A dialog that really fills the screen, behind the status and navigation bars, like a full-screen cover on iPhone. */
+/** Holds one full-screen cover that is drawn above the whole app, so it gets normal system bar handling. */
+class OverlayHost { var content by mutableStateOf<(@Composable () -> Unit)?>(null) }
+val LocalOverlayHost = androidx.compose.runtime.staticCompositionLocalOf<OverlayHost?> { null }
+
+/** A full-screen cover, like a full-screen sheet on iPhone. Drawn as part of the app, not as a separate window. */
 @Composable
 fun FullScreenDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-        androidx.compose.runtime.SideEffect {
-            window?.let { w ->
-                w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-                w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
-                w.statusBarColor = android.graphics.Color.TRANSPARENT
-                w.navigationBarColor = android.graphics.Color.TRANSPARENT
-            }
-        }
-        content()
+    val host = LocalOverlayHost.current
+    if (host == null) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { content() }
+        return
     }
+    androidx.compose.runtime.SideEffect {
+        host.content = {
+            androidx.activity.compose.BackHandler(onBack = onDismiss)
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { host.content = null } }
 }
