@@ -26,6 +26,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -130,7 +131,7 @@ fun EditorScreen(container: AppContainer, id: UUID, onBack: () -> Unit) {
                                 androidx.compose.foundation.layout.Column {
                                     androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
                                         listOf(EditorTab.Content, EditorTab.Design).forEachIndexed { i, t ->
-                                            androidx.compose.material3.SegmentedButton(
+                                            SegmentedButton(
                                                 selected = (tab == EditorTab.Design) == (t == EditorTab.Design),
                                                 onClick = { tab = t },
                                                 shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2)
