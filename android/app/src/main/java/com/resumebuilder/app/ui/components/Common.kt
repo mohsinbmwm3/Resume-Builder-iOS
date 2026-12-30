@@ -53,11 +53,11 @@ fun CardSection(title: String, icon: ImageVector? = null, modifier: Modifier = M
         modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+        elevation = CardDefaults.cardElevation(0.dp)
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                 Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
             }
             content()
@@ -65,6 +65,7 @@ fun CardSection(title: String, icon: ImageVector? = null, modifier: Modifier = M
     }
 }
 
+/** The iPhone app's field: a small caption above a soft filled box, no outline. */
 @Composable
 fun Field(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier.fillMaxWidth(),
@@ -73,17 +74,28 @@ fun Field(
     capitalization: KeyboardCapitalization = if (keyboardType == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
     placeholder: String? = null, trailing: @Composable (() -> Unit)? = null
 ) {
-    OutlinedTextField(
-        value = value, onValueChange = onChange, modifier = modifier,
-        label = { Text(label) },
-        placeholder = placeholder?.let { { Text(it) } },
-        singleLine = singleLine, minLines = if (singleLine) 1 else minLines,
-        isError = error != null,
-        supportingText = error?.let { { Text(it) } },
-        trailingIcon = trailing,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, capitalization = capitalization),
-        shape = MaterialTheme.shapes.small
-    )
+    val fill = if (androidx.compose.foundation.isSystemInDarkTheme() || MaterialTheme.colorScheme.background == androidx.compose.ui.graphics.Color.Black)
+        androidx.compose.ui.graphics.Color(0x3D767680) else androidx.compose.ui.graphics.Color(0x1F767680)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.TextField(
+            value = value, onValueChange = onChange, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(placeholder ?: label) },
+            singleLine = singleLine, minLines = if (singleLine) 1 else minLines,
+            isError = error != null,
+            trailingIcon = trailing,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, capitalization = capitalization),
+            shape = MaterialTheme.shapes.small,
+            colors = androidx.compose.material3.TextFieldDefaults.colors(
+                focusedContainerColor = fill, unfocusedContainerColor = fill, errorContainerColor = fill, disabledContainerColor = fill,
+                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                errorIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
+            )
+        )
+        if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
 }
 
 @Composable
@@ -107,18 +119,25 @@ fun SliderRow(title: String, valueText: String, value: Double, range: ClosedFloa
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
-    Button(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-        contentPadding = ButtonDefaults.ContentPadding) {
+    Button(onClick, modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)),
+        elevation = null) {
         if (icon != null) { Icon(icon, null, Modifier.size(18.dp)); androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp)) }
-        Text(text)
+        Text(text, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 
+/** Accent text on a pale accent fill, like the iPhone app's soft button. */
 @Composable
 fun SoftButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
-    FilledTonalButton(onClick, modifier.heightIn(min = 46.dp), enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+    val accent = MaterialTheme.colorScheme.primary
+    Button(onClick, modifier.heightIn(min = 42.dp), enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = 0.12f), contentColor = accent,
+            disabledContainerColor = accent.copy(alpha = 0.06f), disabledContentColor = accent.copy(alpha = 0.4f)),
+        elevation = null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
         if (icon != null) { Icon(icon, null, Modifier.size(18.dp)); androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp)) }
-        Text(text)
+        Text(text, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 
