@@ -26,6 +26,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.resumebuilder.app.AppContainer
+import com.resumebuilder.app.ui.career.CareerExtras
+import com.resumebuilder.app.ui.career.CareerScreen
+import com.resumebuilder.app.ui.career.TailorScreen
 import com.resumebuilder.app.ui.resumes.EditorScreen
 import com.resumebuilder.app.ui.resumes.ResumeListScreen
 import java.util.UUID
@@ -72,7 +75,7 @@ private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit) {
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
                 MainTab.Resumes -> ResumeListScreen(container, onOpenResume, extraMenu = emptyList())
-                MainTab.Career -> Placeholder("Career")
+                MainTab.Career -> CareerScreen(container, CareerExtras(tailor = { close, created -> TailorScreen(container, close, created) }), onOpenResume = onOpenResume)
                 MainTab.CoverLetters -> Placeholder("Cover letters")
                 MainTab.Applications -> Placeholder("Applications")
             }
