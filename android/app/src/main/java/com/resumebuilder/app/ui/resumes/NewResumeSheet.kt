@@ -58,7 +58,7 @@ fun NewResumeSheet(onDismiss: () -> Unit, onCreate: (ResumeStarter?, ResumeTempl
 
     fun select(s: ResumeStarter) { starterId = s.id; template = s.template; preview = s.build() }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
             if (showScan && scan != null) {
                 scan({ r -> showScan = false; onImport(r) }, { showScan = false })

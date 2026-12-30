@@ -148,7 +148,7 @@ private fun NewLetterSheet(container: AppContainer, resumes: List<Resume>, onDis
     var appMenu by remember { mutableStateOf(false) }
     val resume = resumes.firstOrNull { it.id == resumeId }
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
             Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { ScreenBar("New cover letter", onDismiss) },
                 bottomBar = {

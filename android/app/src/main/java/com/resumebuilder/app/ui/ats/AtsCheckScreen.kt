@@ -52,7 +52,7 @@ fun AtsCheckScreen(resume: Resume, initialJob: String = "", onClose: () -> Unit)
     var report by remember { mutableStateOf<ATSReport?>(null) }
     val clipboard = LocalClipboardManager.current
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize()) {
             Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { ScreenBar("ATS check", onClose) }) { padding ->
                 Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
