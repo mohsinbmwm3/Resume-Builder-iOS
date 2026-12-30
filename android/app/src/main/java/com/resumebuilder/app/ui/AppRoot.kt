@@ -15,6 +15,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +46,9 @@ import com.resumebuilder.app.ui.career.CareerScreen
 import com.resumebuilder.app.ui.career.TailorScreen
 import com.resumebuilder.app.ui.resumes.EditorScreen
 import com.resumebuilder.app.ui.resumes.ResumeListScreen
+import com.resumebuilder.app.ui.settings.ReviewPrompt
+import com.resumebuilder.app.ui.settings.SettingsScreen
+import com.resumebuilder.app.ui.settings.TourScreen
 import java.util.UUID
 
 enum class MainTab(val label: String, val icon: ImageVector) {
@@ -58,6 +62,8 @@ object Routes {
     const val Home = "home"
     const val AiSettings = "ai-settings"
     const val Account = "account"
+    const val Settings = "settings"
+    const val Tour = "tour"
     const val Editor = "resume/{id}"
     fun editor(id: UUID) = "resume/$id"
 }
@@ -66,8 +72,25 @@ object Routes {
 @Composable
 fun AppRoot(container: AppContainer) {
     val nav = rememberNavController()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tourDone by container.prefs.tourDone.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        ReviewPrompt.noteLaunch(container)
+        // Wait a moment so the prompt never lands on the first screen the person sees.
+        kotlinx.coroutines.delay(20_000)
+        ReviewPrompt.maybeAsk(container, context)
+    }
+    if (!tourDone) {
+        TourScreen { container.prefs.setTourDone(true) }
+        return
+    }
     NavHost(nav, startDestination = Routes.Home) {
-        composable(Routes.Home) { Home(container, onOpenResume = { nav.navigate(Routes.editor(it)) }, onOpenAiSettings = { nav.navigate(Routes.AiSettings) }, onOpenAccount = { nav.navigate(Routes.Account) }) }
+        composable(Routes.Home) { Home(container, onOpenResume = { nav.navigate(Routes.editor(it)) }, onOpenAiSettings = { nav.navigate(Routes.AiSettings) }, onOpenAccount = { nav.navigate(Routes.Account) }, onOpenSettings = { nav.navigate(Routes.Settings) }) }
+        composable(Routes.Settings) {
+            SettingsScreen(container, onOpenAi = { nav.navigate(Routes.AiSettings) }, onOpenAccount = { nav.navigate(Routes.Account) },
+                onShowTour = { nav.navigate(Routes.Tour) }, onBack = { nav.popBackStack() })
+        }
+        composable(Routes.Tour) { TourScreen { nav.popBackStack() } }
         composable(Routes.Account) { AccountScreen(container) { nav.popBackStack() } }
         composable(Routes.AiSettings) { AiSettingsScreen(container) { nav.popBackStack() } }
         composable(Routes.Editor) { entry ->
@@ -80,7 +103,7 @@ fun AppRoot(container: AppContainer) {
 }
 
 @Composable
-private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAiSettings: () -> Unit, onOpenAccount: () -> Unit) {
+private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAiSettings: () -> Unit, onOpenAccount: () -> Unit, onOpenSettings: () -> Unit) {
     val sync: @Composable () -> Unit = { SyncToolbar(container, onOpenAccount) }
     var tab by rememberSaveable { mutableStateOf(MainTab.Resumes) }
     Scaffold(
@@ -98,7 +121,7 @@ private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAi
             LocalJobCheck provides { resume, jd, onClose -> AtsCheckScreen(resume, jd, onClose) }
         ) { Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
-                MainTab.Resumes -> ResumeListScreen(container, onOpenResume, extraMenu = listOf("Account" to onOpenAccount, "AI settings" to onOpenAiSettings), trailing = sync)
+                MainTab.Resumes -> ResumeListScreen(container, onOpenResume, extraMenu = listOf("Account" to onOpenAccount, "AI settings" to onOpenAiSettings, "Settings" to onOpenSettings), trailing = sync)
                 MainTab.Career -> CareerScreen(container, CareerExtras(
                     tailor = { close, created -> TailorScreen(container, close, created) },
                     journal = { close -> JournalScreen(container, close) }), trailing = sync, onOpenResume = onOpenResume)

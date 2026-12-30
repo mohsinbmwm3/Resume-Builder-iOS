@@ -51,6 +51,7 @@ class Repository(private val dao: DocDao) {
     suspend fun putRow(row: DocRow) = dao.put(row)
     suspend fun deleteRow(c: Collection, id: String) = dao.delete(c.raw, id.lowercase())
     suspend fun count(c: Collection) = dao.count(c.raw)
+    suspend fun clearAll() = dao.clear()
     suspend fun wipe() = dao.clear()
 
     // MARK: Internals

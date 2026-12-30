@@ -8,6 +8,9 @@ AI_PROXY_URL=
 # Google OAuth *Web* client id (used as the server client id for Credential Manager).
 GOOGLE_WEB_CLIENT_ID=
 
+# Where "Send feedback" emails go.
+SUPPORT_EMAIL=
+
 # Release signing (optional)
 STORE_FILE=
 STORE_PASSWORD=

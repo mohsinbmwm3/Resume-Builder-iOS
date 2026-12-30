@@ -27,6 +27,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "AI_PROXY_URL", "\"${prop("AI_PROXY_URL")}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${prop("GOOGLE_WEB_CLIENT_ID")}\"")
+        buildConfigField("String", "SUPPORT_EMAIL", "\"${prop("SUPPORT_EMAIL")}\"")
     }
 
     signingConfigs {
