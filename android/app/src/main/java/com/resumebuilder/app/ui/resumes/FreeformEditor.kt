@@ -90,7 +90,7 @@ fun FreeformEditor(resume: Resume, onChange: ((Resume) -> Resume) -> Unit) {
     var selectedId by remember { mutableStateOf<java.util.UUID?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val topZ get() = (resume.blocks.maxOfOrNull { it.z } ?: 0.0) + 1
+    fun topZ() = (resume.blocks.maxOfOrNull { it.z } ?: 0.0) + 1
 
     fun mutate(id: java.util.UUID, f: (Block) -> Block) =
         onChange { r -> r.copy(blocks = r.blocks.map { if (it.id == id) f(it) else it }) }
@@ -107,7 +107,7 @@ fun FreeformEditor(resume: Resume, onChange: ((Resume) -> Resume) -> Unit) {
         val data = FreeformText.prepareImage(raw) ?: return@rememberLauncherForActivityResult
         val bmp = BitmapFactory.decodeByteArray(data, 0, data.size) ?: return@rememberLauncherForActivityResult
         val w = 140.0
-        val block = Block(kind = BlockKind.image, imageData = data, z = topZ,
+        val block = Block(kind = BlockKind.image, imageData = data, z = topZ(),
             frame = clamped(Frame(48.0, 48.0, w, w * bmp.height / bmp.width)))
         onChange { it.copy(blocks = it.blocks + block) }
         selectedId = block.id
@@ -119,7 +119,7 @@ fun FreeformEditor(resume: Resume, onChange: ((Resume) -> Resume) -> Unit) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SoftButton("Text", {
                 val offset = (resume.blocks.size % 10) * 20.0
-                var b = Block(kind = BlockKind.text, text = "New text", frame = Frame(48 + offset, 48 + offset, 240.0, 20.0), z = topZ)
+                var b = Block(kind = BlockKind.text, text = "New text", frame = Frame(48 + offset, 48 + offset, 240.0, 20.0), z = topZ())
                 b = b.copy(frame = b.frame.copy(h = FreeformText.height(b, 240f).toDouble()))
                 onChange { it.copy(blocks = it.blocks + b) }
                 selectedId = b.id
@@ -187,10 +187,10 @@ fun FreeformEditor(resume: Resume, onChange: ((Resume) -> Resume) -> Unit) {
         if (selected != null) {
             Inspector(selected,
                 onChange = { f -> mutate(selected.id, f) },
-                onForward = { mutate(selected.id) { it.copy(z = topZ) } },
+                onForward = { mutate(selected.id) { it.copy(z = topZ()) } },
                 onBackward = { mutate(selected.id) { it.copy(z = (resume.blocks.minOfOrNull { b -> b.z } ?: 0.0) - 1) } },
                 onDuplicate = {
-                    val copy = selected.copy(id = newId(), z = topZ, frame = clamped(selected.frame.copy(x = selected.frame.x + 16, y = selected.frame.y + 16)))
+                    val copy = selected.copy(id = newId(), z = topZ(), frame = clamped(selected.frame.copy(x = selected.frame.x + 16, y = selected.frame.y + 16)))
                     onChange { it.copy(blocks = it.blocks + copy) }
                     selectedId = copy.id
                 },
