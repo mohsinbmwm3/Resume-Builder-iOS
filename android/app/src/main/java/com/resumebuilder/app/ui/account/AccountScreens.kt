@@ -1,5 +1,6 @@
 package com.resumebuilder.app.ui.account
 
+import androidx.compose.material.icons.filled.CheckCircle
 import android.app.Activity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -145,12 +146,15 @@ fun AccountScreen(container: AppContainer, onBack: () -> Unit) {
             }
             CardSection("Signed in", outside = true) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                        Text(u.initials, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                    Box(Modifier.size(56.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Color(0xFF8B5CF6)))), contentAlignment = Alignment.Center) {
+                        Text(u.initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                     }
                     Column { Text(u.displayName, style = MaterialTheme.typography.titleMedium); if (u.email.isNotEmpty() && u.email != u.displayName) Text(u.email, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
-                Text("Signed in with Google", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.CheckCircle, null, tint = Color(0xFF34C759), modifier = Modifier.size(18.dp))
+                    Text("Signed in with Google", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             CardSection("Sync", outside = true) {
                 if (last == 0L) Text("Your data isn't backed up yet. Tap Sync now to back it up and bring in anything from your other devices.", style = MaterialTheme.typography.bodyMedium)

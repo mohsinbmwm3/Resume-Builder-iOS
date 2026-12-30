@@ -1,5 +1,10 @@
 package com.resumebuilder.app.ui.ai
 
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -64,9 +69,17 @@ fun AiSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             CardSection("Free cloud AI", outside = true) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    selectable.forEach { p ->
-                        FilterChip(provider == p, { provider = p; ai.provider = p; testResult = null }, { Text(p.title) })
+                var pMenu by remember { mutableStateOf(false) }
+                Box {
+                    Row(Modifier.fillMaxWidth().clickable { pMenu = true }.padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("Provider")
+                        Text(provider.title + "  ⌄", color = MaterialTheme.colorScheme.primary)
+                    }
+                    DropdownMenu(pMenu, { pMenu = false }, shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)) {
+                        selectable.forEach { p ->
+                            DropdownMenuItem(text = { Text(p.title) }, onClick = { provider = p; ai.provider = p; testResult = null; pMenu = false })
+                        }
                     }
                 }
                 if (provider.usesKey) {

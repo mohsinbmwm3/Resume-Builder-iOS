@@ -1,5 +1,6 @@
 package com.resumebuilder.app.ui.career
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -147,23 +149,30 @@ private fun CareerHome(container: AppContainer, trailing: @Composable () -> Unit
                         }
                     }
                     item(kind.raw) {
-                        CardSection(kind.title) {
+                        CardSection(kind.title, outside = true) {
                             list.forEach { it2 ->
                                 val count = achievements.count { a -> a.itemID == it2.id }
-                                Column(Modifier.fillMaxWidth().clickable { openItem(it2.id) }.padding(vertical = 4.dp)) {
-                                    Text(it2.displayTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(dateText(it2) + if (count > 0) "  •  $count ${if (count == 1) "achievement" else "achievements"}" else "",
-                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Row(Modifier.fillMaxWidth().clickable { openItem(it2.id) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(it2.displayTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(dateText(it2) + if (count > 0) "  •  $count ${if (count == 1) "achievement" else "achievements"}" else "",
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    }
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                             }
-                            SoftButton("Add ${kind.singular}", {
+                            Row(Modifier.fillMaxWidth().clickable {
                                 scope.launch { val n = CareerItem(kindRaw = kind.raw); repo.save(n); openItem(n.id) }
-                            }, icon = Icons.Default.Add)
+                            }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                Text("Add ${kind.singular}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                            }
                         }
                     }
                 }
                 item {
-                    CardSection("Skills and achievements") {
+                    CardSection("Skills and achievements", outside = true) {
                         NavRow("Skills", skills.size.toString()) { go(CareerPage.Skills) }
                         NavRow("Career journal", "") { go(CareerPage.Journal) }
                         NavRow("All achievements", achievements.size.toString()) { go(CareerPage.Achievements) }
@@ -206,7 +215,10 @@ private fun dateText(item: CareerItem): String {
 private fun NavRow(title: String, value: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(title)
-        Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

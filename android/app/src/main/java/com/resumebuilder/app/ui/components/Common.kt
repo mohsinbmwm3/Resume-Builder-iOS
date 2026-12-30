@@ -3,6 +3,7 @@
 package com.resumebuilder.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
@@ -359,7 +360,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, 
 @Composable
 fun <T> GroupedCard(items: List<T>, row: @Composable (T) -> Unit) {
     androidx.compose.material3.Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Column {
+        Column(Modifier.animateContentSize()) {
             items.forEachIndexed { i, item ->
                 if (i > 0) androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
                     color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
