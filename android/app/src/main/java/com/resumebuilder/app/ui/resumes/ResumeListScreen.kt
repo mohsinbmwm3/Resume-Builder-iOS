@@ -110,24 +110,19 @@ fun ResumeListScreen(container: AppContainer, onOpen: (UUID) -> Unit, extraMenu:
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (searching) {
-                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    OutlinedTextField(search, { search = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Search resumes") })
-                    TextButton({ searching = false; search = "" }) { Text("Cancel") }
-                }
-            } else {
+            Column {
                 ScreenBar("Resumes", large = true) {
                     trailing()
-                    IconButton({ searching = true }) { Icon(Icons.Default.Search, "Search resumes") }
                     com.resumebuilder.app.ui.components.OverflowMenu(buildList {
                         add("Back up all resumes" to { if (resumes.isNotEmpty()) { pendingExport = resumes; exportLauncher.launch("Resume Builder backup.json") } })
                         add("Restore from backup" to { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
                         if (extraMenu.isNotEmpty()) { add(null); addAll(extraMenu) }
                     }, "Menu")
+                    IconButton({ showNew = true }) { Icon(Icons.Default.Add, "New resume") }
                 }
+                com.resumebuilder.app.ui.components.SearchField(search, { search = it }, "Search resumes")
             }
-        },
-        floatingActionButton = { FloatingActionButton({ showNew = true }) { Icon(Icons.Default.Add, "New resume") } }
+        }
     ) { padding ->
         com.resumebuilder.app.ui.account.SyncRefreshBox(container, Modifier.fillMaxSize().padding(padding)) {
             when {

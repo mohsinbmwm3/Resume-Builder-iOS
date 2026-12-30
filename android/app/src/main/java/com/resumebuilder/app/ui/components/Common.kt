@@ -1,7 +1,13 @@
 package com.resumebuilder.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -168,23 +174,147 @@ fun OverflowMenu(items: List<Pair<String, () -> Unit>?>, contentDescription: Str
     }
 }
 
+/** A round surface button, like the iPhone's back button. */
+@Composable
+fun CircleButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.material3.Surface(onClick = onClick, modifier = modifier.size(44.dp), shape = androidx.compose.foundation.shape.CircleShape,
+        color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+/** Top-right actions in a floating capsule, tinted with the accent like the iPhone's toolbar. */
+@Composable
+private fun ActionCapsule(actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.primary) {
+            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
+    }
+}
+
 /** Top bar. [large] gives the big bold title used on the four main tabs, like the iPhone app. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScreenBar(title: String, onBack: (() -> Unit)? = null, large: Boolean = false, actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {}) {
     if (large) {
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(end = 4.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = actions)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                ActionCapsule(actions)
+            }
             Text(title, Modifier.padding(start = 20.dp, bottom = 8.dp), style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold))
         }
         return
     }
-    TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
-        navigationIcon = { if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-        actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (onBack != null) CircleButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+        Text(title, Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
+        ActionCapsule(actions)
+    }
+}
+
+data class TabSpec(val label: String, val icon: ImageVector)
+
+/** The floating rounded tab bar from the iPhone app. */
+@Composable
+fun FloatingTabBar(tabs: List<TabSpec>, selected: Int, onSelect: (Int) -> Unit) {
+    androidx.compose.material3.Surface(
+        Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp
+    ) {
+        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            tabs.forEachIndexed { i, t ->
+                val sel = i == selected
+                val tint = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                Column(
+                    Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
+                        .background(if (sel) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onSelect(i) }.padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(t.icon, null, tint = tint, modifier = Modifier.size(26.dp))
+                    Text(t.label, color = tint, maxLines = 1, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium))
+                }
+            }
+        }
+    }
+}
+
+/** Content, Design and Preview: a floating bar where the chosen tab is a filled accent pill. */
+@Composable
+fun PillTabs(tabs: List<TabSpec>, selected: Int, onSelect: (Int) -> Unit) {
+    androidx.compose.material3.Surface(
+        Modifier.navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp
+    ) {
+        Row(Modifier.padding(5.dp)) {
+            tabs.forEachIndexed { i, t ->
+                val sel = i == selected
+                val tint = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                Row(
+                    Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
+                        .background(if (sel) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onSelect(i) }.padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(t.icon, null, tint = tint, modifier = Modifier.size(20.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                    Text(t.label, color = tint, maxLines = 1, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
+                }
+            }
+        }
+    }
+}
+
+/** Search box: a soft filled capsule with a magnifier, shown under the title. */
+@Composable
+fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    val fill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    androidx.compose.material3.TextField(
+        value = value, onValueChange = onChange, modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        singleLine = true, placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(Icons.Default.Search, null) },
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        colors = androidx.compose.material3.TextFieldDefaults.colors(
+            focusedContainerColor = fill, unfocusedContainerColor = fill,
+            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent)
     )
 }
+
+/** One card holding several rows with thin dividers, like an iOS grouped list. */
+@Composable
+fun <T> GroupedCard(items: List<T>, row: @Composable (T) -> Unit) {
+    androidx.compose.material3.Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            items.forEachIndexed { i, item ->
+                if (i > 0) androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                row(item)
+            }
+        }
+    }
+}
+
+/** A row with a title, a grey subtitle and a chevron. Press and hold runs [onLongClick]. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun GroupedRow(title: String, subtitle: String?, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().androidx_combined(onClick, onLongClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        trailing?.invoke()
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun Modifier.androidx_combined(onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
+    this.combinedClickable(onClick = onClick, onLongClick = onLongClick)
 
 @Suppress("unused") private val keepBrand = Brand.Spacing

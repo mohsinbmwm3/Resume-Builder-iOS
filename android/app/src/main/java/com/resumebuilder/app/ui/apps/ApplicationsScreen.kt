@@ -99,8 +99,7 @@ fun ApplicationsScreen(container: AppContainer, trailing: @Composable () -> Unit
     val visible = applications.filter { filter == null || it.status == filter }
     fun add() = scope.launch { val a = JobApplication(); repo.save(a); openId = a.id }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { ScreenBar("Applications", large = true) { trailing() } },
-        floatingActionButton = { FloatingActionButton({ add() }) { Icon(Icons.Default.Add, "Add application") } }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { ScreenBar("Applications", large = true) { trailing(); androidx.compose.material3.IconButton({ add() }) { Icon(Icons.Default.Add, "Add application") } } }) { padding ->
         if (applications.isEmpty()) {
             EmptyState(Icons.Outlined.Work, "No applications yet", "Track the jobs you're going after: status, interviews, and which resume you sent.", Modifier.padding(padding)) {
                 PrimaryButton("Add application", { add() }, Modifier.padding(top = 8.dp))
@@ -115,27 +114,20 @@ fun ApplicationsScreen(container: AppContainer, trailing: @Composable () -> Unit
             }
             if (visible.isEmpty()) EmptyState(Icons.Outlined.Work, "Nothing here", "No applications with this status.")
             else LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(visible, key = { it.id.toString() }) { a ->
-                    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surface)
-                        .clickable { openId = a.id }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(a.displayCompany, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (a.role.isNotBlank()) Text(a.role, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            StatusPill(a.status)
-                        }
+                item {
+                    com.resumebuilder.app.ui.components.GroupedCard(visible) { a ->
                         val next = a.rounds.filter { (it.date ?: Instant.MIN) > Instant.now() }.minByOrNull { it.date ?: Instant.MAX }
                         val sub = when {
                             next?.date != null -> "${next.name} ${formatDateTime(next.date)}"
                             a.appliedDate != null -> "Applied ${formatDate(a.appliedDate)}"
                             else -> null
                         }
-                        if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (a.resumeTitle.isNotBlank()) Text(a.resumeTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        TextButton({ deleting = a }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Delete") }
+                        val line = listOfNotNull(a.role.takeIf { it.isNotBlank() }, sub, a.resumeTitle.takeIf { it.isNotBlank() }).joinToString(" · ")
+                        com.resumebuilder.app.ui.components.GroupedRow(a.displayCompany, line, onClick = { openId = a.id },
+                            onLongClick = { deleting = a }, trailing = { StatusPill(a.status) })
                     }
                 }
+                item { Text("Press and hold an application to delete it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }

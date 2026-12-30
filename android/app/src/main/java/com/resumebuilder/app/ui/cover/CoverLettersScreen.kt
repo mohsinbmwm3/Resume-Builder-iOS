@@ -98,8 +98,7 @@ fun CoverLettersScreen(container: AppContainer, trailing: @Composable () -> Unit
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { ScreenBar("Cover letters", large = true) { trailing() } },
-        floatingActionButton = { FloatingActionButton({ showNew = true }) { Icon(Icons.Default.Add, "New cover letter") } }
+        topBar = { ScreenBar("Cover letters", large = true) { trailing(); androidx.compose.material3.IconButton({ showNew = true }) { Icon(Icons.Default.Add, "New cover letter") } } }
     ) { padding ->
         if (letters.isEmpty()) {
             EmptyState(Icons.Outlined.Email, "No cover letters yet", "Write a letter for a job. It takes its look from your resume.", Modifier.padding(padding)) {
@@ -108,16 +107,13 @@ fun CoverLettersScreen(container: AppContainer, trailing: @Composable () -> Unit
         } else {
             LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(letters, key = { it.id.toString() }) { l ->
-                    Row(Modifier.fillMaxWidth().clickable { openId = l.id }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(l.displayTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${l.style.title} · edited ${formatDate(l.updatedAt)}", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        TextButton({ deleting = l }) { Text("Delete") }
+                item {
+                    com.resumebuilder.app.ui.components.GroupedCard(letters) { l ->
+                        com.resumebuilder.app.ui.components.GroupedRow(l.displayTitle, "${l.style.title} · edited ${formatDate(l.updatedAt)}",
+                            onClick = { openId = l.id }, onLongClick = { deleting = l })
                     }
                 }
+                item { Text("Press and hold a letter to delete it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }

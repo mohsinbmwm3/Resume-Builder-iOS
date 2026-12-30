@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Work
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -53,10 +53,10 @@ import com.resumebuilder.app.ui.settings.TourScreen
 import java.util.UUID
 
 enum class MainTab(val label: String, val icon: ImageVector) {
-    Resumes("Resumes", Icons.Outlined.Description),
-    Career("Career", Icons.Outlined.Badge),
-    CoverLetters("Cover letters", Icons.Outlined.Email),
-    Applications("Applications", Icons.Outlined.Work)
+    Resumes("Resumes", Icons.Filled.Description),
+    Career("Career", Icons.Filled.Badge),
+    CoverLetters("Cover letters", Icons.Filled.Email),
+    Applications("Applications", Icons.Filled.Work)
 }
 
 object Routes {
@@ -110,11 +110,9 @@ private fun Home(container: AppContainer, onOpenResume: (UUID) -> Unit, onOpenAi
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                MainTab.entries.forEach { t ->
-                    NavigationBarItem(tab == t, { tab = t }, { Icon(t.icon, null) }, label = { Text(t.label) })
-                }
-            }
+            com.resumebuilder.app.ui.components.FloatingTabBar(
+                MainTab.entries.map { com.resumebuilder.app.ui.components.TabSpec(it.label, it.icon) },
+                MainTab.entries.indexOf(tab)) { tab = MainTab.entries[it] }
         }
     ) { padding ->
         androidx.compose.runtime.CompositionLocalProvider(

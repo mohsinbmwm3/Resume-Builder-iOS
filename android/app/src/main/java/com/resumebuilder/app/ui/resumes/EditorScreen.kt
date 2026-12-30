@@ -110,13 +110,11 @@ fun EditorScreen(container: AppContainer, id: UUID, onBack: () -> Unit) {
         },
         bottomBar = {
             if (!r.isFreeform) {
-                BoxWithConstraints { if (maxWidth < 720.dp) NavigationBar {
-                    EditorTab.entries.forEach { t ->
-                        NavigationBarItem(tab == t, { tab = t },
-                            { Icon(when (t) { EditorTab.Content -> Icons.Outlined.ListAlt; EditorTab.Design -> Icons.Outlined.Palette; EditorTab.Preview -> Icons.Outlined.Visibility }, null) },
-                            label = { Text(t.label) })
-                    }
-                } }
+                BoxWithConstraints { if (maxWidth < 720.dp) com.resumebuilder.app.ui.components.PillTabs(
+                    EditorTab.entries.map { t ->
+                        com.resumebuilder.app.ui.components.TabSpec(t.label, when (t) {
+                            EditorTab.Content -> Icons.Outlined.ListAlt; EditorTab.Design -> Icons.Outlined.Palette; EditorTab.Preview -> Icons.Outlined.Visibility })
+                    }, EditorTab.entries.indexOf(tab)) { tab = EditorTab.entries[it] } }
             }
         }
     ) { padding ->
