@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.TextFormat
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -112,7 +113,7 @@ fun DesignPanel(resume: Resume, onChange: ((Resume) -> Resume) -> Unit) {
         CardSection("Paper size", Icons.Default.Description) {
             androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 PageFormat.entries.forEachIndexed { i, f ->
-                    androidx.compose.material3.SegmentedButton(theme.pageFormat == f.raw, { set { it.copy(pageFormat = f.raw) } },
+                    SegmentedButton(theme.pageFormat == f.raw, { set { it.copy(pageFormat = f.raw) } },
                         androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, PageFormat.entries.size)) { Text(f.displayName) }
                 }
             }
