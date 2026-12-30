@@ -105,6 +105,7 @@ struct NewCoverLetterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query(sort: \Resume.updatedAt, order: .reverse) private var resumes: [Resume]
+    @Query(sort: \JobApplication.updatedAt, order: .reverse) private var applications: [JobApplication]
 
     let onCreate: (CoverLetter) -> Void
 
@@ -170,15 +171,60 @@ struct NewCoverLetterSheet: View {
                 .padding(12)
                 .background(Color.appField, in: RoundedRectangle(cornerRadius: AppTheme.fieldRadius, style: .continuous))
             }
-            Text("Your details, template style and color come from this resume.")
+            if let person = selectedResume?.person {
+                detailsSummary(person)
+            }
+            Text("Your details, template style and color come from this resume. Edit the resume to change them.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
 
+    /// What the letter will take from the chosen resume, so nothing is a surprise.
+    private func detailsSummary(_ person: Person) -> some View {
+        let rows: [(String, String)] = [
+            ("person", person.fullName), ("text.badge.star", person.headline),
+            ("envelope", person.email), ("phone", person.phone), ("mappin.and.ellipse", person.location)
+        ].filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
+
+        return VStack(alignment: .leading, spacing: 6) {
+            if rows.isEmpty {
+                Label("This resume has no contact details yet.", systemImage: "exclamationmark.triangle")
+                    .font(.footnote).foregroundStyle(.orange)
+            } else {
+                ForEach(rows, id: \.1) { row in
+                    Label(row.1, systemImage: row.0).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var jobCard: some View {
         CardSection(title: "The job", symbol: "briefcase") {
+            if !applications.isEmpty {
+                Menu {
+                    ForEach(applications) { app in
+                        Button(applicationLabel(app)) { fill(from: app) }
+                    }
+                } label: {
+                    Label("Fill from a tracked application", systemImage: "tray.and.arrow.down")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.soft)
+            }
             LabeledField(title: "Company", text: $company)
             LabeledField(title: "Role", text: $role)
+            if role.trimmingCharacters(in: .whitespaces).isEmpty,
+               let headline = selectedResume?.person.headline.trimmingCharacters(in: .whitespacesAndNewlines),
+               !headline.isEmpty {
+                Button { role = headline } label: {
+                    Label("Use \"\(headline)\" from your resume", systemImage: "arrow.turn.down.left")
+                        .font(.footnote)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.borderless)
+                .tint(Color.appAccent)
+            }
             LabeledField(title: "Hiring manager (optional)", text: $manager)
             Text("Job description (optional)").font(.caption.weight(.medium)).foregroundStyle(.secondary)
             TextEditor(text: $jobDescription)
@@ -187,6 +233,21 @@ struct NewCoverLetterSheet: View {
                 .padding(8)
                 .background(Color.appField, in: RoundedRectangle(cornerRadius: AppTheme.fieldRadius, style: .continuous))
         }
+    }
+
+    private func applicationLabel(_ app: JobApplication) -> String {
+        let role = app.role.trimmingCharacters(in: .whitespaces)
+        return role.isEmpty ? app.displayCompany : "\(app.displayCompany), \(role)"
+    }
+
+    /// Copies the job from the tracker, and the resume that was sent for it when it still exists.
+    private func fill(from app: JobApplication) {
+        company = app.company
+        role = app.role
+        if !app.jobDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            jobDescription = app.jobDescription
+        }
+        if let id = app.resumeID, resumes.contains(where: { $0.id == id }) { resumeID = id }
     }
 
     private var toneCard: some View {
