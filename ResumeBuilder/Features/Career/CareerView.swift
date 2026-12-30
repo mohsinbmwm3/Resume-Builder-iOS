@@ -29,6 +29,7 @@ struct CareerView: View {
                     collectionsSection
                 }
             }
+            .syncRefreshable()
             .navigationTitle("Career")
             .navigationDestination(for: CareerItem.self) { CareerItemEditor(item: $0) }
             .toolbar {

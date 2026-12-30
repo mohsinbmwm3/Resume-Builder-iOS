@@ -164,6 +164,7 @@ struct RootView: View {
                 }
                 .padding(16)
             }
+            .syncRefreshable()
             .accessibilityIdentifier("resume-list")
         }
     }

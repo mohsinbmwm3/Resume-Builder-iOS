@@ -67,6 +67,7 @@ struct ApplicationsView: View {
                         }
                     }
                     .scrollContentBackground(.hidden)
+                    .syncRefreshable()
                 }
             }
         }

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import SwiftUI
 
 /// What is remembered between syncs, per account.
 enum SyncState {
@@ -387,5 +388,12 @@ final class SyncEngine: ObservableObject {
         case .achievement: if let x = index.achievements.removeValue(forKey: id) { context.delete(x) }
         case .careerSkill: if let x = index.skills.removeValue(forKey: id) { context.delete(x) }
         }
+    }
+}
+
+extension View {
+    /// Pull down to sync with your other devices. Does nothing when signed out.
+    func syncRefreshable() -> some View {
+        refreshable { await SyncEngine.shared.syncNow() }
     }
 }

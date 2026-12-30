@@ -72,6 +72,7 @@ struct CoverLettersView: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .syncRefreshable()
         }
     }
 }
