@@ -4,6 +4,8 @@ import SwiftUI
 struct ATSCheckView: View {
     @Environment(\.dismiss) private var dismiss
     let document: ResumeDocument
+    /// Prefills the job text, for example from a tracked application.
+    var initialJobDescription: String = ""
 
     @State private var jobDescription = ""
     @State private var report: ATSReport?
@@ -28,6 +30,9 @@ struct ATSCheckView: View {
             }
             .background(Color.appBackground.ignoresSafeArea())
             .scrollDismissesKeyboard(.interactively)
+            .onAppear {
+                if jobDescription.isEmpty, !initialJobDescription.isEmpty { jobDescription = initialJobDescription }
+            }
             .navigationTitle("ATS check")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

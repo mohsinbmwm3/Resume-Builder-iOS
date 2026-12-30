@@ -10,7 +10,8 @@ struct ResumeBuilderApp: App {
     private let storeFailed: Bool
 
     init() {
-        let schema = Schema([Resume.self, SectionModel.self, ItemModel.self, ThemeModel.self])
+        let schema = Schema([Resume.self, SectionModel.self, ItemModel.self, ThemeModel.self,
+                             CoverLetter.self, JobApplication.self])
         do {
             container = try ModelContainer(for: schema)
             storeFailed = false
@@ -29,7 +30,7 @@ struct ResumeBuilderApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            MainTabView()
                 .tint(Color.appAccent)
                 .preferredColorScheme((AppearanceMode(rawValue: appearanceRaw) ?? .system).colorScheme)
                 .alert("Couldn't open your saved resumes", isPresented: .constant(storeFailed)) {
