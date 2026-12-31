@@ -3,7 +3,7 @@
 ## Directory Tree
 
 ```
-Resume-Builder/
+resume-builder-monorepo/
 ├── ResumeBuilder/
 │   ├── App/
 │   │   └── ResumeBuilderApp.swift          # App entry point with SwiftData container

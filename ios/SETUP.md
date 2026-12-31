@@ -92,7 +92,7 @@ If you prefer using [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generat
 
 2. **Generate the project**:
    ```bash
-   cd /path/to/Resume-Builder
+   cd /path/to/resume-builder-monorepo
    xcodegen generate
    ```
 
