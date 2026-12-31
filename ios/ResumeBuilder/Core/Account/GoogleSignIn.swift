@@ -1,3 +1,4 @@
+import Aether
 import AuthenticationServices
 import CryptoKit
 import UIKit
@@ -102,26 +103,24 @@ enum GoogleSignIn {
     }
 
     private static func exchange(code: String, verifier: String) async throws -> String {
-        var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!, timeoutInterval: 20)
-        request.httpMethod = "POST"
-        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        var form = URLComponents()
-        form.queryItems = [
-            URLQueryItem(name: "client_id", value: clientID),
-            URLQueryItem(name: "code", value: code),
-            URLQueryItem(name: "code_verifier", value: verifier),
-            URLQueryItem(name: "redirect_uri", value: redirectURI),
-            URLQueryItem(name: "grant_type", value: "authorization_code")
-        ]
-        request.httpBody = form.percentEncodedQuery?.data(using: .utf8)
+        let endpoint = Endpoint(
+            url: URL(string: "https://oauth2.googleapis.com/token")!,
+            method: .post,
+            body: .formURLEncoded([
+                "client_id": clientID,
+                "code": code,
+                "code_verifier": verifier,
+                "redirect_uri": redirectURI,
+                "grant_type": "authorization_code"
+            ]),
+            timeout: 20)
 
-        let data: Data
-        let response: URLResponse
-        do { (data, response) = try await URLSession.shared.data(for: request) }
+        let response: HTTPResponse
+        do { response = try await AppNetwork.external.send(endpoint) }
         catch { throw Failure.failed("Couldn't reach Google. Check your connection.") }
 
-        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        guard (response as? HTTPURLResponse)?.statusCode == 200, let idToken = json?["id_token"] as? String else {
+        let json = response.jsonObject()
+        guard response.statusCode == 200, let idToken = json?["id_token"] as? String else {
             throw Failure.failed((json?["error_description"] as? String) ?? "Google didn't finish the sign-in.")
         }
         return idToken

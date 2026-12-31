@@ -1,3 +1,4 @@
+import Aether
 import Foundation
 
 /// The signed in account: tokens in the Keychain, refresh when needed, and the calls to our backend.
@@ -139,18 +140,13 @@ final class AccountStore: ObservableObject {
         return false
     }
 
-    /// An authorized call. If the server says the token is stale, refreshes once and retries.
+    /// An authorized call. If the server says the token is stale, Aether renews it once and retries.
     func authorized(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> (Data, Int) {
-        guard var token = await accessToken() else {
+        guard let token = await accessToken() else {
             // Still signed in means the refresh couldn't reach the server, not that the session ended.
             throw isSignedIn ? AccountError.message("Couldn't reach the server. Check your connection.") : AccountError.signedOut
         }
-        var result = try await send(method, path, body: body, token: token)
-        if result.1 == 401, await refresh(), let fresh = KeychainStore.read(Key.access) {
-            token = fresh
-            result = try await send(method, path, body: body, token: token)
-        }
-        return result
+        return try await send(method, path, body: body, token: token)
     }
 
     // MARK: Plumbing
@@ -201,23 +197,37 @@ final class AccountStore: ObservableObject {
         usage = nil
     }
 
+    /// One call to our backend. `token` is only used to tell the anonymous calls (sign in, refresh, sign out)
+    /// from the signed-in ones, which carry the access token and renew it once if the server rejects it.
     private func send(_ method: String, _ path: String, body: [String: Any]? = nil, token: String?) async throws -> (Data, Int) {
-        guard let base = HostedAI.baseURL else { throw AccountError.message("The server address isn't set in this build.") }
-        // A path may carry a query string ("v1/sync/pull?cursor=1"), so build the URL rather than append to it.
-        guard let url = URL(string: path, relativeTo: base)?.absoluteURL else { throw AccountError.message("Bad address.") }
-        var request = URLRequest(url: url, timeoutInterval: 30)
-        request.httpMethod = method
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
+        guard let client = AppNetwork.server(authorizing: token == nil ? nil : TokenBridge(store: self)) else {
+            throw AccountError.message("The server address isn't set in this build.")
+        }
+        let endpoint = Endpoint(path: path,
+                                method: HTTPMethod(rawValue: method) ?? .get,
+                                body: body.map { RequestBody.jsonObject($0) })
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
-        } catch let error as URLError where error.code == .cancelled {
+            let response = try await client.send(endpoint)
+            return (response.data, response.statusCode)
+        } catch is CancellationError {
             throw CancellationError()
         } catch {
-            throw AccountError.message("Couldn't reach the server (\((error as? URLError)?.code.rawValue ?? 0)). Check your connection.")
+            throw AccountError.message(AppNetwork.connectionMessage(for: error))
         }
+    }
+
+    /// Lets Aether's `AuthInterceptor` read and renew the account's token.
+    private struct TokenBridge: AuthTokenProvider {
+        let store: AccountStore
+
+        func currentToken() async -> String? { await store.accessToken() }
+        func refreshToken(after rejectedToken: String?) async -> Bool { await store.renewToken(after: rejectedToken) }
+    }
+
+    /// Called after the server rejected `rejected`. If another request already renewed the token, that is enough.
+    fileprivate func renewToken(after rejected: String?) async -> Bool {
+        if isSignedIn, let current = KeychainStore.read(Key.access), current != rejected { return true }
+        return await refresh()
     }
 
     private static func serverMessage(_ data: Data, _ status: Int) -> String {

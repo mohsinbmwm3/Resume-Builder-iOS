@@ -1,3 +1,4 @@
+import Aether
 import Foundation
 import Security
 
@@ -167,15 +168,17 @@ enum HostedAI {
     }
 
     private static func send(_ path: String, body: [String: Any]? = nil, token: String?) async throws -> (Data, Int) {
-        guard let base = baseURL else { throw CloudAI.CloudError.noKey }
-        var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: 40)
-        request.httpMethod = body == nil ? "GET" : "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
+        guard let client = AppNetwork.server() else { throw CloudAI.CloudError.noKey }
+        let endpoint = Endpoint(path: path,
+                                method: body == nil ? .get : .post,
+                                body: body.map { RequestBody.jsonObject($0) },
+                                headers: token.map { ["Authorization": "Bearer \($0)"] },
+                                timeout: 40)
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+            let response = try await client.send(endpoint)
+            return (response.data, response.statusCode)
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             throw CloudAI.CloudError.network(error.localizedDescription)
         }
@@ -292,11 +295,6 @@ enum CloudAI {
         let apiKey = key(for: provider)
         guard !apiKey.isEmpty else { throw CloudError.noKey }
 
-        var request = URLRequest(url: provider.endpoint, timeoutInterval: 40)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-
         let body: [String: Any] = [
             "model": AISettings.model(for: provider),
             "messages": [
@@ -306,17 +304,21 @@ enum CloudAI {
             "temperature": 0.4,
             "max_tokens": 700
         ]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let endpoint = Endpoint(url: provider.endpoint, method: .post, body: .jsonObject(body),
+                                headers: ["Authorization": "Bearer \(apiKey)"], timeout: 40)
 
         let data: Data
-        let response: URLResponse
+        let response: HTTPResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            response = try await AppNetwork.external.send(endpoint)
+            data = response.data
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             throw CloudError.network(error.localizedDescription)
         }
 
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let status = response.statusCode
         guard (200..<300).contains(status) else {
             switch status {
             case 401, 403: throw CloudError.badKey
