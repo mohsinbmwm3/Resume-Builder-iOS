@@ -9,6 +9,12 @@ echo "🚀 Resume Builder iOS - Setup Script"
 echo "======================================"
 echo ""
 
+# Aether (our networking library) is cloned next to the app so both can change together.
+if [ ! -d "Packages/Aether" ]; then
+    echo "Cloning Aether into Packages/Aether..."
+    git clone https://github.com/mohsinbmwm3/Aether Packages/Aether
+fi
+
 # Check if XcodeGen is installed
 if command -v xcodegen &> /dev/null; then
     echo "✅ XcodeGen found!"

@@ -1,5 +1,20 @@
 # Setup Guide
 
+## Networking library (Aether)
+
+Every network call goes through [Aether](https://github.com/mohsinbmwm3/Aether), a Swift package kept in its own repository.
+It is cloned into `ios/Packages/Aether`, which this repository ignores, so you can edit the library and the app side by side:
+
+```sh
+cd ios
+git clone https://github.com/mohsinbmwm3/Aether Packages/Aether   # once (setup_xcode.sh does this for you)
+xcodegen generate                                                   # links the package
+```
+
+Changes to Aether are committed and pushed from inside `Packages/Aether` as normal. When a version is ready, tag it
+there, and switch `packages:` in `project.yml` from `path: Packages/Aether` to
+`url: https://github.com/mohsinbmwm3/Aether` with `from: "0.2.0"`.
+
 ## Quick Start
 
 ### Method 1: Manual Xcode Setup (Recommended for beginners)

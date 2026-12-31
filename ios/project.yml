@@ -6,7 +6,10 @@ options:
   developmentLanguage: en
   xcodeVersion: "15.0"
 
-packages: {}
+packages:
+  # Our own networking library. Cloned beside the app so both can change together (see SETUP.md).
+  Aether:
+    path: Packages/Aether
 
 
 targets:
@@ -16,6 +19,8 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: ResumeBuilder
+    dependencies:
+      - package: Aether
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.resumebuilder.app
       INFOPLIST_FILE: ResumeBuilder/Resources/Info.plist
@@ -91,6 +96,7 @@ targets:
       GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: ResumeBuilder
+      - package: Aether
 
 schemes:
   ResumeBuilder:
